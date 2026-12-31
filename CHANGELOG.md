@@ -6,7 +6,7 @@
 
 - Adopt a 7-day Cargo dependency cooldown (`registry.global-min-publish-age` in
   `.cargo/config.toml`, Cargo 1.100+) and refresh locked dependencies in
-  `Cargo.lock`.
+  `Cargo.lock` (#194).
 
 ## revdeprun 2.4.0
 
