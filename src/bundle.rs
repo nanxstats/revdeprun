@@ -1,21 +1,19 @@
-//! Bundles the files left behind by `xfun::rev_check()` into a `.tar.zst`
-//! archive so results can be moved off a cloud instance for review.
+//! Packs `xfun::rev_check()` result files into a `.tar.zst` archive for
+//! transfer off a cloud instance.
 //!
-//! `xfun::rev_check()` works inside the package directory and, per the xfun
-//! sources (`R/revcheck.R`), leaves behind exactly these review artifacts:
+//! `xfun::rev_check()` writes its review files in the package directory (see
+//! `R/revcheck.R` in the xfun package):
 //!
-//! - `00check_diffs.md` and `00check_diffs.html`: the summary written by
+//! - `00check_diffs.md` and `00check_diffs.html`: summary reports from
 //!   `xfun::compare_Rcheck()` for reverse dependencies whose check results
 //!   differ between the CRAN and development versions of the package.
-//! - `<pkg>.Rcheck/`: `R CMD check` output for a reverse dependency checked
-//!   against the CRAN version of the package.
-//! - `<pkg>.Rcheck2/`: the same check against the development version.
+//! - `<pkg>.Rcheck/`: `R CMD check` output against the CRAN version.
+//! - `<pkg>.Rcheck2/`: `R CMD check` output against the development version.
 //!
-//! Successful checks delete their `*.Rcheck` directory, so these entries only
-//! exist for reverse dependencies with problems. Everything else in the
-//! package directory (the package sources, `revdep/library/`, downloaded
-//! `tarball/` sources, and the transient `library-cran/`) stays out of the
-//! bundle.
+//! `xfun::rev_check()` deletes `*.Rcheck` directories for passing checks, so
+//! only failing or changed reverse dependencies remain. Package sources,
+//! `revdep/library/`, downloaded `tarball/` archives, and `library-cran/` stay
+//! out of the bundle.
 
 use std::{
     env, fs,
@@ -37,10 +35,9 @@ const REPORT_FILES: [&str; 2] = ["00check_diffs.md", "00check_diffs.html"];
 
 /// zstd compression level for bundles.
 ///
-/// Check logs and package sources are highly compressible text. Level 9 makes
-/// archives noticeably smaller than the zstd default (3) while still
-/// compressing at tens of megabytes per second per core, and compression runs
-/// on all available cores.
+/// Check logs and package sources are plain text and compress well. Level 9
+/// produces smaller archives than the zstd default (3) while still running at
+/// tens of megabytes per second per core across all CPU cores.
 const COMPRESSION_LEVEL: i32 = 9;
 
 /// Placeholder printed in the `scp` hint when the instance address is unknown.
@@ -104,7 +101,7 @@ pub fn run(args: &BundleArgs, progress: &Progress) -> Result<()> {
     let output = resolve_output_path(args.output.as_deref(), &package_dir, &package_name)?;
     if output.exists() {
         bail!(
-            "refusing to overwrite existing file {}; remove it or choose a different --output",
+            "output file {} already exists; remove it or pass a different --output path",
             output.display()
         );
     }
@@ -215,9 +212,9 @@ fn default_file_name(package_name: &str) -> String {
 
 /// Resolves where the bundle is written.
 ///
-/// Without `--output`, the bundle is placed next to the package directory so
-/// it never ends up inside the package sources. An existing directory passed
-/// as `--output` receives the default file name.
+/// Without `--output`, places the bundle next to the package directory rather
+/// than inside the package sources. If `--output` is a directory, appends the
+/// default filename.
 fn resolve_output_path(
     requested: Option<&Path>,
     package_dir: &Path,
@@ -238,8 +235,8 @@ fn resolve_output_path(
     }
 }
 
-/// Name of the single top-level directory inside the archive, derived from the
-/// output file name so extracting the bundle never scatters files.
+/// Returns the root directory name inside the archive, derived from the output
+/// filename so extraction writes into a single folder.
 fn archive_prefix(output: &Path, package_name: &str) -> String {
     let file_name = output
         .file_name()
@@ -260,13 +257,13 @@ fn archive_prefix(output: &Path, package_name: &str) -> String {
     }
 }
 
-/// Writes `artifacts` from `package_dir` into a zstd-compressed tar archive at
-/// `output`, with every entry placed under `prefix/`.
+/// Writes `artifacts` from `package_dir` into a `.tar.zst` archive at `output`,
+/// placing every entry under `prefix/`.
 ///
-/// The archive is assembled in a temporary file next to `output` and moved
-/// into place only once it is complete, so a failure never leaves a partial
-/// bundle behind. The output directory must be outside the collected check
-/// directories so traversal cannot pick up the growing temporary file.
+/// Writes to a temporary file next to `output` and renames it on completion so
+/// an interrupted run doesn't leave a partial archive. Rejects output
+/// directories inside any collected check directory so directory traversal
+/// can't archive the growing temporary file.
 fn write_bundle(
     package_dir: &Path,
     artifacts: &[Artifact],
@@ -350,10 +347,10 @@ fn write_bundle(
     Ok(stats)
 }
 
-/// Creates the temporary file the bundle is assembled in.
+/// Creates the temporary file used while building the bundle.
 ///
-/// Temporary files default to owner-only permissions; the bundle is an ordinary
-/// output file, so request the usual `0644` (subject to the umask) on Unix.
+/// Temporary files default to mode `0600`, so on Unix this sets mode `0644`
+/// (subject to the process umask) to match normal output files.
 fn bundle_tempfile(parent: &Path) -> std::io::Result<NamedTempFile> {
     let mut builder = tempfile::Builder::new();
     #[cfg(unix)]
@@ -419,8 +416,8 @@ fn available_parallelism() -> u32 {
         .unwrap_or(1)
 }
 
-/// Builds the completion message, including copy-and-paste `scp` and `tar`
-/// commands for transferring and extracting the bundle.
+/// Formats the completion message with `scp` and `tar` commands to copy and
+/// extract the bundle.
 fn summary(
     output: &Path,
     artifacts: &[Artifact],
@@ -433,7 +430,7 @@ fn summary(
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_else(|| output.display().to_string());
     format!(
-        "Reverse dependency check results bundled successfully.\n  \
+        "Bundled reverse dependency check results.\n  \
          • bundle: {} ({}, compressed from {})\n  \
          • contents: {} ({} files)\n\
          Copy the bundle to another machine and extract it with:\n  \
@@ -479,12 +476,12 @@ fn scp_command(user: &str, host: &str, remote_path: &Path) -> String {
     format!("scp {} .", util::shell_quote(&source))
 }
 
-/// Extracts the address clients used to reach this machine from sshd's
-/// `SSH_CONNECTION` value (`client_ip client_port server_ip server_port`).
+/// Extracts the server address from sshd's `SSH_CONNECTION` value
+/// (`client_ip client_port server_ip server_port`).
 ///
-/// Private, loopback, and link-local server addresses are rejected because
-/// cloud instances behind NAT only see their internal address, which would
-/// make the printed `scp` command wrong. IPv6 addresses are bracketed for scp.
+/// Ignores private, loopback, and link-local addresses because cloud instances
+/// behind NAT only report an internal address that won't work in `scp`. Wraps
+/// IPv6 addresses in brackets for `scp`.
 fn public_host_from_ssh_connection(value: &str) -> Option<String> {
     let server = value.split_whitespace().nth(2)?;
     match server.parse::<IpAddr>().ok()? {
@@ -564,7 +561,7 @@ mod tests {
         write(&pkg.join("beta.Rcheck/00check.log"), "Status: 1 ERROR\n");
         fs::create_dir_all(pkg.join("beta.Rcheck/00_pkg_src/beta")).expect("empty source dir");
         // Not results: the revdep library, downloaded tarballs, the transient
-        // CRAN library, and look-alike names.
+        // CRAN library, and similar names.
         write(
             &pkg.join("revdep/library/xfun/DESCRIPTION"),
             "Package: xfun\n",
@@ -858,7 +855,7 @@ mod tests {
     fn writes_bundle_inside_package_outside_check_directories() {
         let tmp = tempdir().expect("tempdir");
         let pkg = sample_package_dir(tmp.path());
-        fs::create_dir(pkg.join("alpha.Rcheck-backup")).expect("non-result directory");
+        fs::create_dir(pkg.join("alpha.Rcheck-backup")).expect("unrelated directory");
         let artifacts = collect_artifacts(&pkg).expect("artifacts");
 
         for relative in [
@@ -876,7 +873,7 @@ mod tests {
     }
 
     #[test]
-    fn run_writes_default_bundle_and_refuses_to_overwrite() {
+    fn run_writes_default_bundle_and_does_not_overwrite() {
         let tmp = tempdir().expect("tempdir");
         let pkg = sample_package_dir(tmp.path());
         let progress = Progress::new();
@@ -891,7 +888,7 @@ mod tests {
         assert!(!read_bundle(&output).is_empty());
 
         let err = run(&args, &progress).expect_err("second bundle must fail");
-        assert!(err.to_string().contains("refusing to overwrite"), "{err}");
+        assert!(err.to_string().contains("already exists"), "{err}");
     }
 
     #[test]

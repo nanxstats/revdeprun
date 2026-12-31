@@ -1,6 +1,7 @@
 use crate::progress::Progress;
 
-/// Returns a single-quoted R string literal with minimal escaping.
+/// Formats `value` as a single-quoted R string literal, escaping backslashes
+/// and single quotes.
 ///
 /// # Examples
 ///
@@ -24,9 +25,9 @@ pub fn r_string_literal(value: &str) -> String {
     literal
 }
 
-/// Extracts a plausible repository name from a git URL or path-like string.
+/// Extracts the repository name from a Git URL or local path.
 ///
-/// The function strips trailing `.git` suffixes and handles SSH-style URLs.
+/// Strips trailing slashes and `.git` suffixes, and handles SCP-format SSH URLs.
 pub fn guess_repo_name(spec: &str) -> Option<String> {
     let trimmed = spec.trim().trim_end_matches('/');
     if trimmed.is_empty() {
@@ -46,10 +47,10 @@ pub fn guess_repo_name(spec: &str) -> Option<String> {
     }
 }
 
-/// Quotes `value` for use as a single word in a POSIX shell command.
+/// Quotes `value` as a single word in a POSIX shell command.
 ///
-/// Values made only of safe characters are returned unchanged; anything else
-/// is wrapped in single quotes with embedded single quotes escaped.
+/// Leaves values made only of safe characters unchanged and wraps anything
+/// else in single quotes with embedded single quotes escaped.
 ///
 /// # Examples
 ///
@@ -68,16 +69,15 @@ pub fn shell_quote(value: &str) -> String {
     }
 }
 
-/// Emits stdout/stderr captured from a command to the progress renderer.
+/// Prints captured stdout and stderr from a command through `progress`.
 pub fn emit_command_output(progress: &Progress, label: &str, stdout: &[u8], stderr: &[u8]) {
     emit_stream(progress, label, "stdout", stdout);
     emit_stream(progress, label, "stderr", stderr);
 }
 
-/// Computes the appropriate value for R's `--max-connections` flag given the
-/// available CPU count.
+/// Computes the R `--max-connections` limit for `num_cpus` workers.
 ///
-/// The calculation follows the rule:
+/// Uses the rule:
 ///   max_connections = min(4096, ceil(max(128, 3 * Ncpus + 64) / 128) * 128)
 pub fn optimal_max_connections(num_cpus: usize) -> usize {
     let cpus = num_cpus.max(1) as u64;

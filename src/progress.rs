@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use indicatif::{MultiProgress, ProgressBar, ProgressDrawTarget, ProgressStyle};
 
-/// Manages structured terminal output with spinner-style progress reporting.
+/// Reports task progress on stderr with terminal spinners.
 #[derive(Clone)]
 pub struct Progress {
     multi: Arc<MultiProgress>,
@@ -18,7 +18,7 @@ impl Default for Progress {
 }
 
 impl Progress {
-    /// Constructs a new [`Progress`] manager writing to stderr.
+    /// Creates a progress reporter that writes to stderr.
     pub fn new() -> Self {
         let multi = MultiProgress::with_draw_target(ProgressDrawTarget::stderr());
         let spinner_style = ProgressStyle::with_template("{spinner:.green} {msg}")
@@ -31,7 +31,7 @@ impl Progress {
         }
     }
 
-    /// Starts a new spinner task with the provided label.
+    /// Starts a spinner task with `label`.
     pub fn task(&self, label: impl Into<String>) -> Task {
         let label = label.into();
         let bar = self.multi.add(ProgressBar::new_spinner());
@@ -46,7 +46,7 @@ impl Progress {
         }
     }
 
-    /// Prints a standalone message to stderr, including without a terminal.
+    /// Prints a line to stderr, even when stderr is not a terminal.
     pub fn println(&self, message: impl AsRef<str>) {
         self.println_with_fallback(message.as_ref(), io::stderr());
     }
@@ -60,7 +60,7 @@ impl Progress {
         }
     }
 
-    /// Executes a closure while temporarily suspending drawing.
+    /// Runs `operation` while spinner rendering is paused.
     pub fn suspend<F, T>(&self, operation: F) -> T
     where
         F: FnOnce() -> T,
@@ -69,7 +69,7 @@ impl Progress {
     }
 }
 
-/// Spinner-style progress task returned by [`Progress::task`].
+/// Active spinner task returned by [`Progress::task`].
 pub struct Task {
     bar: ProgressBar,
     label: String,
@@ -77,13 +77,13 @@ pub struct Task {
 }
 
 impl Task {
-    /// Marks the task as successfully completed with a custom trailing message.
+    /// Finishes the task and displays `message`.
     pub fn finish_with_message(mut self, message: impl Into<String>) {
         self.finished = true;
         self.bar.finish_with_message(message.into());
     }
 
-    /// Marks the task as failed, preserving its last message.
+    /// Abandons the task and displays `message`.
     pub fn fail(mut self, message: impl Into<String>) {
         self.finished = true;
         self.bar.abandon_with_message(message.into());
@@ -99,7 +99,7 @@ impl Drop for Task {
     fn drop(&mut self) {
         if !self.finished {
             self.bar
-                .abandon_with_message(format!("{} (cancelled)", self.label));
+                .abandon_with_message(format!("{} (canceled)", self.label));
         }
     }
 }

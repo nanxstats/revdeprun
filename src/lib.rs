@@ -1,9 +1,8 @@
 //! Core library for the `revdeprun` CLI.
 //!
-//! The library exposes a single [`run`] function that orchestrates the end-to-end
-//! workflow for provisioning R, preparing the target package repository, and
-//! executing `xfun::rev_check()`, as well as the `bundle` subcommand that packs
-//! the check results for transfer.
+//! Exposes [`run`], which provisions R, prepares the target package repository,
+//! and runs `xfun::rev_check()`, or dispatches to the `bundle` subcommand to
+//! pack check results for transfer.
 
 use anyhow::{Context, Result, bail};
 use clap::Parser;
@@ -21,12 +20,13 @@ mod sysreqs;
 pub mod util;
 mod workspace;
 
-/// Executes the CLI workflow using the command-line arguments from [`std::env::args`].
+/// Runs the CLI using arguments from [`std::env::args`].
 ///
 /// # Errors
 ///
-/// Returns an error whenever preparing the workspace, installing R, cloning the
-/// repository, launching `xfun::rev_check()`, or bundling results fails.
+/// Returns an error if preparing the workspace, installing R, preparing the
+/// repository, installing system requirements, running `xfun::rev_check()`, or
+/// bundling results fails.
 pub fn run() -> Result<()> {
     let args = cli::Args::parse();
     let progress = Progress::new();
@@ -37,14 +37,14 @@ pub fn run() -> Result<()> {
     }
 }
 
-/// Runs the end-to-end reverse dependency check described by `args`.
+/// Runs the reverse dependency check configured by `args`.
 fn run_check(args: &cli::Args, progress: &Progress) -> Result<()> {
     let Some(repository) = args.repository.as_deref() else {
         bail!("a repository argument is required; see `revdeprun --help`");
     };
 
     if std::env::consts::OS != "linux" {
-        bail!("revdeprun currently supports Ubuntu Linux environments only.");
+        bail!("revdeprun supports Ubuntu Linux only");
     }
 
     let shell = Shell::new().context("failed to initialize shell environment")?;
@@ -87,7 +87,7 @@ fn run_check(args: &cli::Args, progress: &Progress) -> Result<()> {
             Some(version)
         }
         Ok(None) => {
-            progress.println("Skipping R version resolution and installation as requested.");
+            progress.println("Skipping R version resolution and installation.");
             None
         }
         Err(err) => {
@@ -125,14 +125,14 @@ fn run_check(args: &cli::Args, progress: &Progress) -> Result<()> {
     .context("failed to install system requirements for reverse dependencies")?;
 
     revdep::run_revcheck(&shell, &workspace, &repository_path, num_workers, progress)
-        .context("reverse dependency check invocation failed")?;
+        .context("reverse dependency check failed")?;
 
     let r_version_summary = resolved_version
         .as_ref()
         .map(|version| version.version.as_str())
         .unwrap_or("system installation (version resolution skipped)");
     progress.println(format!(
-        "Reverse dependency check finished successfully.\n  • R version: {}\n  • repository: {}\n  • library: {}",
+        "Reverse dependency check complete.\n  • R version: {}\n  • repository: {}\n  • library: {}",
         r_version_summary,
         repository_path.display(),
         revdep::revlib_dir(&repository_path).display()
@@ -142,17 +142,17 @@ fn run_check(args: &cli::Args, progress: &Progress) -> Result<()> {
     Ok(())
 }
 
-/// Tells the user how to transfer the results, or that there is nothing to
-/// transfer because `xfun::rev_check()` reported no differences.
+/// Returns transfer instructions, or notes that `xfun::rev_check()` found no
+/// check differences.
 fn bundle_hint(repository_path: &std::path::Path) -> String {
     if bundle::has_results(repository_path) {
         format!(
-            "Bundle the results for transfer to another machine with:\n  revdeprun bundle {}",
+            "Bundle the results for transfer with:\n  revdeprun bundle {}",
             util::shell_quote(&repository_path.to_string_lossy())
         )
     } else {
-        "No check differences were reported: xfun::rev_check() left no *.Rcheck/ directories \
-         or 00check_diffs reports to review."
+        "No check differences found: xfun::rev_check() left no *.Rcheck/ directories \
+         or 00check_diffs reports."
             .to_string()
     }
 }
@@ -194,7 +194,7 @@ mod tests {
         let pkg = tmp.path().join("my pkg");
         fs::create_dir_all(pkg.join("revdep/library")).expect("library");
 
-        assert!(bundle_hint(&pkg).starts_with("No check differences were reported"));
+        assert!(bundle_hint(&pkg).starts_with("No check differences found"));
 
         fs::create_dir_all(pkg.join("alpha.Rcheck")).expect("Rcheck dir");
         let hint = bundle_hint(&pkg);

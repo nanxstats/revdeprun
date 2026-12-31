@@ -6,14 +6,14 @@ use serde::Deserialize;
 
 const API_ENDPOINT: &str = "https://api.r-hub.io/rversions/resolve";
 
-/// Metadata describing a resolved R toolchain download.
+/// Metadata for a resolved R installer download.
 #[derive(Debug, Clone, Deserialize)]
 pub struct ResolvedRVersion {
-    /// Human readable version string (e.g. `4.3.3`).
+    /// Version string (for example, `4.3.3`).
     pub version: String,
-    /// Download URL for the platform-specific installer.
+    /// Download URL for the installer package.
     pub url: String,
-    /// Build type, used to detect special channels like `next` or `devel`.
+    /// Build type, used to detect channels like `next` or `devel`.
     #[serde(rename = "type")]
     pub kind: Option<String>,
 }
@@ -40,7 +40,7 @@ impl ResolvedRVersion {
     }
 }
 
-/// Resolves the user provided version specifier to a concrete installer download.
+/// Resolves a version specifier to an installer download.
 pub fn resolve(spec: &str) -> Result<ResolvedRVersion> {
     let normalized = normalize_spec(spec);
     let platform = linux_platform().context("failed to determine Linux distribution")?;
@@ -70,7 +70,7 @@ where
                 if is_unsupported_linux_distro(&error.error) {
                     if let Some(fallback) = previous_debian_platform(&platform) {
                         eprintln!(
-                            "Warning: R Hub does not support {platform}; retrying with {fallback}."
+                            "Warning: R-hub does not support {platform}; retrying with {fallback}."
                         );
                         platform = fallback;
                         continue;
@@ -126,7 +126,7 @@ fn http_client() -> Result<Client> {
         .context("failed to create HTTP client")
 }
 
-/// Normalizes the version specification following the behavior of setup-r.
+/// Normalizes a version specifier using `r-lib/actions/setup-r` rules.
 pub fn normalize_spec(spec: &str) -> String {
     match spec.trim() {
         "latest" | "4" | "4.x" | "4.x.x" => "release".to_string(),

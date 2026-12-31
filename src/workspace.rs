@@ -5,7 +5,7 @@ use std::{
 
 use anyhow::{Context, Result};
 
-/// Describes the directories managed for a `revdeprun` invocation.
+/// Directories used for a `revdeprun` run.
 #[derive(Clone, Debug)]
 pub struct Workspace {
     temp_dir: PathBuf,
@@ -13,7 +13,7 @@ pub struct Workspace {
 }
 
 impl Workspace {
-    /// Directory used for temporary files such as generated R scripts.
+    /// Directory for temporary files such as generated R scripts.
     pub fn temp_dir(&self) -> &Path {
         &self.temp_dir
     }
@@ -24,13 +24,12 @@ impl Workspace {
     }
 }
 
-/// Prepares and returns the workspace directories used for cloning repositories
-/// and storing temporary files.
+/// Creates and returns the directories for cloned repositories and temporary
+/// files.
 ///
-/// When `custom` is `Some`, it is created if necessary and used both as the
-/// clone root and temporary directory. Otherwise repositories are cloned into
-/// the current working directory and temporary files are placed under
-/// `./revdeprun-work`.
+/// If `custom` is `Some`, creates that directory if needed and uses it for both
+/// clones and temporary files. Otherwise clones into the current working
+/// directory and stores temporary files under `./revdeprun-work`.
 pub fn prepare(custom: Option<PathBuf>) -> Result<Workspace> {
     match custom {
         Some(path) => prepare_custom_workspace(path),
@@ -60,9 +59,7 @@ fn prepare_default_workspace() -> Result<Workspace> {
     })
 }
 
-/// Returns the absolute path of `path` if it already exists.
-///
-/// This helper is used by modules that need to communicate user-facing paths.
+/// Returns the canonical absolute path of an existing `path`.
 pub fn canonicalized(path: &Path) -> Result<PathBuf> {
     path.canonicalize()
         .with_context(|| format!("failed to canonicalize {}", path.display()))

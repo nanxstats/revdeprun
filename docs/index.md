@@ -8,14 +8,14 @@ icon: lucide/house
 [![CI tests](https://github.com/nanxstats/revdeprun/actions/workflows/ci.yml/badge.svg)](https://github.com/nanxstats/revdeprun/actions/workflows/ci.yml)
 [![Documentation](https://github.com/nanxstats/revdeprun/actions/workflows/docs.yml/badge.svg)](https://nanx.me/revdeprun/)
 
-revdeprun is a Rust CLI that provisions R on Ubuntu and runs reverse dependency
-checks for an R package in one command. It is usable by anyone and designed
-for cloud instances: fast, reproducible, and disposable.
+revdeprun is a Rust CLI that installs R on Ubuntu and runs reverse dependency
+checks for an R package in one command. It is designed for disposable cloud
+instances where you want repeatable check runs without manual setup.
 
 ## Quick start
 
 After connecting to a fresh Ubuntu LTS cloud instance over SSH, install the
-tools and start a tmux session so checks can continue after you disconnect:
+prerequisites and start a tmux session so checks continue after you disconnect:
 
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
@@ -33,56 +33,53 @@ revdeprun https://github.com/YOUR-USERNAME/YOUR-REPOSITORY.git
 
 Detach with **Ctrl+b**, release both keys, then press **d**. After reconnecting
 over SSH to the same instance as the same user, run
-`tmux attach-session -t revdeprun` to return. See
-[Monitor long-running checks](guide/cli.md#monitor-long-running-checks)
-for details.
+`tmux attach-session -t revdeprun` to return. For details, see
+[Monitor long checks with tmux](guide/cli.md#monitor-long-checks-with-tmux).
 
-## Why revdeprun?
+## Overview
 
-Reverse dependency checks are ecosystem-scale integration tests: you check your
-package by checking everything that depends on it.
+Reverse dependency checks test your package by running `R CMD check` on every
+package that depends on it. For a small set of reverse dependencies, you can
+run `{revdepcheck}` or `xfun::rev_check()` locally. Once a package has hundreds
+or thousands of reverse dependencies, most of the work goes into provisioning a
+clean cloud instance repeatedly, installing dependencies from binaries instead
+of compiling everything from source, and keeping the run going when individual
+downloads or package builds fail.
 
-At small scale, you can do this locally with tools like `{revdepcheck}` or
-`xfun::rev_check()`. At large scale (hundreds or thousands of reverse
-dependencies), the bottleneck is no longer "how do I run checks?", it is:
+revdeprun handles that setup by targeting disposable Ubuntu LTS cloud
+instances, where you can pay for high CPU capacity during a check and delete
+the instance when you finish.
 
-- How do I provision a clean cloud instance quickly and repeatedly?
-- How do I install thousands of dependencies without compiling everything?
-- How do I make the process reliable enough that I can trust the results?
+## Workflow summary
 
-revdeprun answers those questions by assuming a particular environment:
-disposable Ubuntu LTS cloud instances, where you can pay for lots of CPU when
-you need it, then delete the machine when you are done.
+In one command, revdeprun performs the following steps:
 
-## What does revdeprun do?
-
-In one command, revdeprun does the following:
-
-- Installs (or reuses) a specific R version.
-- Installs common tooling needed by `R CMD check` (Quarto, pandoc, TinyTeX).
-- Resolves and installs Linux system requirements for the full reverse-dep set.
-- Pre-installs R package dependencies, preferentially from binaries.
+- Installs or reuses a specific R version.
+- Installs common tooling needed by `R CMD check` (Quarto, pandoc, and TinyTeX).
+- Resolves and installs Linux system requirements for the full reverse
+  dependency set.
+- Preinstalls R package dependencies, using binaries when available.
 - Runs `xfun::rev_check()` for parallel reverse dependency checking.
 
-## Why a Rust CLI?
+## Rust CLI
 
-This tool exists to make "fresh instance to finished revdep results" predictable.
-Rust is a good fit because it gives you:
+Shipping as a Rust CLI makes setup on a fresh instance predictable. You get a
+single executable with clear error messages, a clean split between process
+orchestration (Rust) and checking scripts (R), and a test suite that runs
+without R installed.
 
-- A single executable with good error messages.
-- A clear separation between orchestration (Rust) and the checking recipe (R).
-- Tests that can run without having R installed.
+## Goals and scope
 
-## Design goals (and non-goals)
+revdeprun focuses on the following goals:
 
-Design goals:
+- Run a full check on a clean cloud instance with one command.
+- Keep runs fast by default with binary packages, parallelism, and tuned HTTP
+  connections.
+- Keep runs repeatable and isolated inside the target package workspace.
 
-- One command that works on a clean cloud instance.
-- Fast by default (binaries, parallelism, tuned networking).
-- Deterministic and isolated.
+The following items are out of scope:
 
-Non-goals:
-
-- "Safe to run anywhere." Revdep checks execute untrusted code by design.
-- Supporting every Linux distribution. Ubuntu LTS is the target.
-- Replacing {revdepcheck} or {xfun}. revdeprun is an orchestrator.
+- Running safely on machines with secrets. Reverse dependency checks execute
+  untrusted code by design.
+- Supporting every Linux distribution. Ubuntu LTS is the target platform.
+- Replacing `{revdepcheck}` or `{xfun}`. revdeprun orchestrates `xfun::rev_check()`.

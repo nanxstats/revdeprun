@@ -5,7 +5,7 @@
 # - install_workers: number of parallel workers for package installation
 # - max_connections: total async HTTP connections for pak/pkgcache downloads
 # - pkgdepends_patch_path: path to patch-pkgdepends.R
-# - p3m_state_path: path to the P3M rate-limit state file shared by both scripts
+# - p3m_state_path: path to the shared P3M rate limit state file
 
 # Prepare workspace directories ----
 setwd(repo_path)
@@ -25,7 +25,7 @@ Sys.setenv(R_LIBS_USER = library_dir)
 # Configure parallelism ----
 options(Ncpus = install_workers)
 
-# Configure pak/pkgcache async HTTP concurrency for binary downloads ----
+# Configure pak and pkgcache async HTTP concurrency for binary downloads ----
 options(
   async_http_total_con = max_connections,
   async_http_host_con = 50

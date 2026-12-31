@@ -2,6 +2,12 @@
 
 ## revdeprun (development version)
 
+### Documentation
+
+- Rewrite documentation, CLI help text, terminal messages, and code comments to
+  remove model writing tics, follow the Google Developer Documentation Style
+  Guide, and reduce unnecessary hyphenation (#193).
+
 ### Maintenance
 
 - Adopt a 7-day Cargo dependency cooldown (`registry.global-min-publish-age` in

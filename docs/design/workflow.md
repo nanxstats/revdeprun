@@ -4,23 +4,23 @@ icon: lucide/workflow
 
 # Workflow
 
-The workflow is almost linear: do all provisioning up front, then run the
-checks with minimal surprises.
+revdeprun completes all environment provisioning before running
+`xfun::rev_check()`, so the checking phase runs against a prepared library.
 
-## Phase 1: provision and prepare
+## Phase 1: Provision and prepare
 
 ```mermaid
 flowchart LR
-    Start([Input]) --> Setup[Prepare Workspace]
+    Start([Input]) --> Setup[Prepare workspace]
     Setup --> CheckR{--skip-r-install?}
 
-    CheckR -->|No| Provision[Resolve R version<br/>Provision R + document<br/>toolchain if needed]
+    CheckR -->|No| Provision[Resolve R version<br/>Install R and document<br/>tools if needed]
     CheckR -->|Yes| Ready[Use system toolchain]
     Provision --> Ready[Toolchain ready]
-    Ready --> PrepRepo{Repository<br/>Type}
+    Ready --> PrepRepo{Repository<br/>type}
 
     PrepRepo -->|Git URL| Clone[git clone]
-    PrepRepo -->|Local Dir| UseLocal[Use as-is]
+    PrepRepo -->|Local dir| UseLocal[Use as is]
     PrepRepo -->|.tar.gz| Extract[Extract]
 
     Clone --> Next([To Phase 2])
@@ -39,21 +39,23 @@ flowchart LR
     style Extract fill:#fff2cc
 ```
 
-This is implemented in `src/lib.rs` by orchestrating:
+`src/lib.rs` runs Phase 1 using the following modules:
 
-- `src/workspace.rs`: workspace directories
-- `src/r_version.rs`: resolve R version spec to a concrete installer
-- `src/r_install.rs`: install R + tooling (or reuse existing)
-- `src/revdep.rs`: prepare repository input
+- `src/workspace.rs`: creates workspace directories.
+- `src/r_version.rs`: resolves an R version specifier to an installer URL.
+- `src/r_install.rs`: installs R and document tools, or reuses an installed
+  toolchain.
+- `src/revdep.rs`: clones a Git URL, extracts a tarball, or prepares a local
+  directory.
 
-## Phase 2: install dependencies and check
+## Phase 2: Install dependencies and check
 
 ```mermaid
 flowchart LR
-    Start([From Phase 1]) --> ResolveSys[Resolve System<br/>Requirements]
-    ResolveSys --> InstallSys[Install apt<br/>Packages]
-    InstallSys --> PreInstall[Pre-install Binaries<br/>into revdep/library/]
-    PreInstall --> RunCheck[xfun::rev_check#40;#41;<br/>Parallel Checks]
+    Start([From Phase 1]) --> ResolveSys[Resolve system<br/>requirements]
+    ResolveSys --> InstallSys[Install apt<br/>packages]
+    InstallSys --> PreInstall[Preinstall binaries<br/>into revdep/library/]
+    PreInstall --> RunCheck[xfun::rev_check#40;#41;<br/>parallel checks]
 
     RunCheck --> Output1[revdep/library/]
     RunCheck --> Output2[00check_diffs.md<br/>00check_diffs.html]
@@ -74,71 +76,74 @@ flowchart LR
     style Output3 fill:#fff2cc
 ```
 
-The two key pieces are:
+Phase 2 relies on two modules:
 
-- `src/sysreqs.rs`: resolve + install Linux system requirements for *all* revdeps.
-- `src/revdep.rs`: assemble deterministic R scripts to install dependencies and
-  run `xfun::rev_check()`.
+- `src/sysreqs.rs`: resolves and installs Linux system requirements for all
+  reverse dependencies.
+- `src/revdep.rs`: assembles deterministic R scripts to install dependencies
+  and run `xfun::rev_check()`.
 
-## Bundling results
+## Result bundling
 
-`revdeprun bundle` is a separate subcommand rather than a step of the check, so
-you can run it after reading the summary and skip it when there is nothing to
-review. It lives in `src/bundle.rs` and targets exactly the files that
-`xfun::rev_check()` leaves in the package directory, as read from the xfun
-sources (`R/revcheck.R`):
+`revdeprun bundle` is a separate subcommand rather than part of the check so
+you can inspect the summary first and skip bundling when there is nothing to
+review. Implemented in `src/bundle.rs`, it collects the files that
+`xfun::rev_check()` writes in the package directory (see `R/revcheck.R` in the
+xfun package):
 
-- `00check_diffs.md` and `00check_diffs.html`, written by `xfun::compare_Rcheck()`.
-- `*.Rcheck/`: `R CMD check` output against the CRAN version of the package.
-- `*.Rcheck2/`: the same check against the development version.
+- `00check_diffs.md` and `00check_diffs.html`: summary reports from
+  `xfun::compare_Rcheck()`.
+- `*.Rcheck/`: `R CMD check` output against the CRAN version of your package.
+- `*.Rcheck2/`: `R CMD check` output against your development version.
 
-Successful checks delete their `*.Rcheck` directory, so these only exist for
-reverse dependencies with problems. The package sources, `revdep/library/`,
-the `tarball/` download cache, and the transient `library-cran/` are never
-bundled.
+`xfun::rev_check()` deletes `*.Rcheck` directories for passing checks, so these
+directories only exist for reverse dependencies with problems. The bundle
+excludes package sources, `revdep/library/`, the `tarball/` download cache, and
+the transient `library-cran/` directory.
 
-The archive is a zstd-compressed tar stream written with the `tar` and `zstd`
-crates, so the instance needs no extra tools. Entries are added in sorted order
-under a single top-level directory named after the bundle file, compression uses
-all available cores, and the archive is assembled in a temporary file that is
-moved into place only once complete, so a failure never leaves a partial bundle.
-The completion message includes an `scp` command. The instance address is taken
-from `SSH_CONNECTION` when it is a public IP; otherwise a `HOST` placeholder is
-printed, because instances behind NAT only see their private address.
+revdeprun writes the `.tar.zst` archive directly with the `tar` and `zstd`
+crates, so the cloud instance needs no extra tools. Entries are written in
+sorted order under a single root directory named after the bundle file, and
+compression uses all available CPU cores. The command writes to a temporary
+file and renames it on completion so an interrupted run doesn't leave a partial
+archive. The completion message prints an `scp` command for copying the bundle.
+revdeprun reads the instance address from `SSH_CONNECTION` when it is a public
+IP and prints a `HOST` placeholder otherwise, because instances behind NAT only
+see their private address.
 
 ## Script assembly
 
-The R code that revdeprun runs lives in plain `.R` files under `assets/r/`
-rather than in Rust string literals, so it can be read, linted, and edited with
-ordinary R tooling:
+The R code that revdeprun runs lives in `.R` files under `assets/r/` rather
+than in Rust string literals, so standard R tools can lint and edit it
+directly:
 
-- `sysreqs.R`: resolve system requirements and print them as JSON.
-- `revdep-prelude.R`: shared workspace, library, parallelism, and pak helper
-  setup for the two scripts below.
-- `revdep-install.R`: install the package, its dependencies, and its reverse
+- `sysreqs.R`: resolves system requirements and prints them as JSON.
+- `revdep-prelude.R`: configures the workspace, library paths, parallelism, and
+  pak installation helpers shared by the install and run scripts.
+- `revdep-install.R`: installs your package, its dependencies, and its reverse
   dependencies into `revdep/library/`.
-- `revdep-run.R`: run `xfun::rev_check()`.
-- `patch-pkgdepends.R`: the pkgdepends scheduler and P3M rate-limit patches,
-  written to the workspace and sourced by both revdep scripts.
+- `revdep-run.R`: runs `xfun::rev_check()`.
+- `patch-pkgdepends.R`: patches the pkgdepends install scheduler and adds P3M
+  rate limiting; written to the workspace and sourced by both revdep scripts.
 
 `src/r_scripts.rs` embeds these files into the binary at compile time with
-`include_str!`, so a missing file is a build error and the installed binary
-never depends on files on disk. Rust keeps ownership of configuration and
-orchestration: for each run it renders a short block of R assignments (the
-package path, worker count, connection budget, Ubuntu codename, and the paths
-of the pkgdepends patch and the shared P3M rate-limit state file), prepends it
-to the static sources in order, and writes the result to a temporary file for
-`Rscript`. There is no templating step; the `.R` files simply reference the
-variables that the configuration block defines, and each file lists the
-variables it expects in its header comment. The install and check scripts
-receive the same state file path, which is how pak and xfun downloads share one
-P3M request budget.
+`include_str!`, so a missing file fails the build and the installed binary
+needs no external script files on disk. Rust manages configuration and process
+orchestration: for each run, it writes a short block of R assignments (the
+package path, worker count, connection budget, Ubuntu codename, pkgdepends
+patch path, and shared P3M rate limit state file path), prepends it to the
+static R files in order, and writes the assembled script to a temporary file
+for `Rscript`. There is no templating step. The `.R` files reference the
+variables defined in the configuration block and list their expected variables
+in a header comment. Both the install and check scripts receive the same state
+file path so pak and xfun downloads share one P3M request budget.
 
 ## Workspace layout
 
-By default:
+By default, revdeprun uses the following workspace paths:
 
-- Remote repos clone next to your current directory.
+- Remote repositories clone next to your current directory.
 - Temporary files go in `./revdeprun-work/`.
 
-With `--work-dir`, both clones and temporary files go under that directory.
+When you pass `--work-dir`, both clones and temporary files go under that
+directory.
