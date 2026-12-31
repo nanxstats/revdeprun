@@ -47,6 +47,13 @@ dependency checks for R packages.
 - Reuse `xshell` for shell calls instead of `std::process::Command` directly.
 - Keep new dependencies minimal and compatible with the MSRV declared in
   `Cargo.toml`.
+- `.cargo/config.toml` sets a 7-day dependency cooldown
+  (`registry.global-min-publish-age`, enforced by Cargo 1.100+ and ignored by
+  older versions). Refresh `Cargo.lock` with a plain `cargo update`, leaving
+  releases newer than 7 days held back until they age. Bypass the cooldown
+  only for a security or bug fix the project needs immediately, with
+  `CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow cargo update <crate> --precise <version>`,
+  and note why in `CHANGELOG.md`.
 - If the revdep recipe changes, edit the relevant `.R` file under `assets/r/`
   (and `script_config` in `src/revdep.rs` if a new configuration value is
   needed), then add a regression test in `src/revdep.rs` that checks the
