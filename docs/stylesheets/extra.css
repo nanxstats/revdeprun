@@ -19,7 +19,7 @@ html {
 }
 
 body {
-    -webkit-font-smoothing: auto;
+    -webkit-font-smoothing: antialiased;
 }
 
 /* Header */
