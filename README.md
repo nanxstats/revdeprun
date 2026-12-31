@@ -4,18 +4,19 @@
 [![CI tests](https://github.com/nanxstats/revdeprun/actions/workflows/ci.yml/badge.svg)](https://github.com/nanxstats/revdeprun/actions/workflows/ci.yml)
 [![Documentation](https://github.com/nanxstats/revdeprun/actions/workflows/docs.yml/badge.svg)](https://nanx.me/revdeprun/)
 
-A command-line tool that automates reverse dependency checking for R packages.
-Provision R on Ubuntu, install system dependencies, preinstall revdep
-dependency binaries, configure environment context,
-and run `xfun::rev_check()` in a single command.
-Designed for cloud environments where you need reproducible, isolated test
-runs without tedious manual setup.
+revdeprun automates reverse dependency checks for R packages on Ubuntu.
+In one command, it installs R and document tools (Quarto, pandoc, and
+TinyTeX), installs Linux system requirements, preinstalls package binaries from
+Posit Public Package Manager (P3M), and runs `xfun::rev_check()`.
 
-## Installation
+Use it on disposable cloud instances where you want repeatable, isolated
+checks without manual setup.
+
+## Install revdeprun
 
 ### Prerequisites
 
-Install Rust and load its environment into the current shell:
+Install Rust and load its environment into your current shell:
 
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
@@ -23,78 +24,78 @@ source "$HOME/.cargo/env"
 ```
 
 The `source` command adds Cargo's default binary directory, `$HOME/.cargo/bin`,
-to `PATH` immediately in Bash or Zsh, so you can continue in the same terminal.
+to `PATH` in Bash or Zsh so you can continue in the same terminal.
 
-Install C compiler and linker:
+Install a C compiler and linker:
 
 ```bash
 sudo apt-get update && sudo apt-get install -y build-essential
 ```
 
-### Install revdeprun
+### Install with Cargo
 
-From crates.io (stable release):
+Install the stable release from crates.io:
 
 ```bash
 cargo install revdeprun
 ```
 
-From GitHub (latest development version):
+Or install the development version from GitHub:
 
 ```bash
 cargo install --git https://github.com/nanxstats/revdeprun.git
 ```
 
-With the default Cargo installation, `revdeprun` is installed in the same
-directory already added to `PATH`. Verify it is available in your current shell:
+Cargo installs `revdeprun` into `$HOME/.cargo/bin`, which is already on `PATH`.
+Verify the installation in your current shell:
 
 ```bash
 revdeprun --version
 ```
 
-## Environment
+## Requirements
 
-Currently, this tool is designed for Ubuntu-based systems and requires:
+revdeprun targets Ubuntu and requires the following environment:
 
-- Operating system: Ubuntu 22.04, 24.04, 26.04, and future LTS releases.
-- Version control: Git on `PATH`.
-- Network access: To download R, R packages, and repository metadata.
-- Elevated privileges: `sudo` access for installing R and system requirements.
+- Operating system: Ubuntu 22.04, 24.04, 26.04, or a newer LTS release.
+- Version control: `git` on `PATH`.
+- Network access: internet access to download R, R packages, and repository metadata.
+- Elevated privileges: `sudo` access to install R and system requirements.
 
 ## Security
 
 > [!IMPORTANT]
 > Never run `revdeprun` on your local machine or any environment with sensitive data.
 > Reverse dependency checks execute arbitrary third-party R code, download
-> dependencies from external repositories, and install system packages via sudo.
-> Always run `revdeprun` in temporary, isolated environments such as disposable
-> cloud instances or containers that will be destroyed after use.
+> dependencies from external repositories, and install system packages with `sudo`.
+> Always run `revdeprun` in a temporary, isolated environment such as a disposable
+> cloud instance or container that you destroy after use.
 >
-> See [SECURITY.md](https://github.com/nanxstats/revdeprun/blob/main/SECURITY.md)
-> for complete security guidelines.
+> For complete security guidelines, see
+> [SECURITY.md](https://github.com/nanxstats/revdeprun/blob/main/SECURITY.md).
 
 ## Usage
 
-Simply point `revdeprun` at your package:
+Pass a Git repository URL, local directory, or source package tarball
+(`.tar.gz`) to `revdeprun`:
 
 ```bash
 revdeprun https://github.com/YOUR-USERNAME/YOUR-REPOSITORY.git
 ```
 
-Git repository, local directory, or source tarball (`.tar.gz`) are supported.
+By default, `revdeprun` performs the following steps:
 
-Sensible defaults that make this fast and robust:
+- Resolves and installs the release version of R for Ubuntu, along with Quarto,
+  pandoc, and TinyTeX.
+- Resolves and installs Linux system requirements for all reverse dependencies
+  in one pass.
+- Preinstalls dependencies for checking reverse dependencies from the Posit
+  Public Package Manager (P3M) binary repository into `revdep/library/`.
+- Runs `xfun::rev_check()` across all available CPU cores.
+- Writes summary reports only when check results differ between CRAN and your
+  development version.
 
-- Discover and install the current release version of R for Ubuntu.
-- Pre-install system requirements for all reverse dependencies at once.
-- Pre-install all dependencies required for checking reverse dependencies
-  from the Posit Public Package Manager (P3M) binary repository,
-  into a dedicated library in `revdep/library/`.
-- Run `xfun::rev_check()` for parallel reverse dependency checking.
-- Generate summary reports only for any check results with diffs.
-- Use all available CPU cores for parallel installation and checking.
-
-### Command-line options
+### CLI options
 
 ```
 Usage: revdeprun [OPTIONS] <REPOSITORY>
@@ -110,18 +111,17 @@ Arguments:
 
 Options:
       --r-version <R_VERSION>
-          R version to install (e.g., release, 4.3.3, oldrel-1)
+          R version to install (for example, release, 4.3.3, or oldrel-1)
           [default: release]
 
       --num-workers <N>
-          Number of parallel workers for xfun::rev_check()
-          [default: number of CPU cores]
+          Number of parallel workers for xfun::rev_check() (defaults to all CPU cores)
 
       --work-dir <WORK_DIR>
-          Optional workspace directory where temporary files are created
+          Workspace directory for cloned repositories and temporary files
 
       --skip-r-install
-          Skip R version resolution and installation; reuse the system-wide installation
+          Skip R version resolution and installation, and reuse R on PATH
 
   -h, --help
           Print help
@@ -130,16 +130,16 @@ Options:
           Print version
 ```
 
-## Example usages
+## Examples
 
-Standard check on a remote repository:
+Run a check on a remote repository:
 
 ```bash
 revdeprun https://github.com/YOUR-USERNAME/YOUR-REPOSITORY.git
 ```
 
-Specify [R version](https://github.com/r-lib/actions/tree/v2-branch/setup-r#inputs)
-and parallelism:
+Specify an [R version](https://github.com/r-lib/actions/tree/v2-branch/setup-r#inputs)
+and worker count:
 
 ```bash
 revdeprun --r-version devel --num-workers 48 \
@@ -165,24 +165,22 @@ Check a local source package tarball:
 revdeprun ~/packages/YOURPACKAGE_1.2.3.tar.gz
 ```
 
-Use an existing R installation:
+Reuse an installed R toolchain:
 
 ```bash
 revdeprun --skip-r-install https://github.com/YOUR-USERNAME/YOUR-REPOSITORY.git
 ```
 
-This option bypasses the R Hub version API as well as R installation.
-The system-wide `R` and `Rscript` commands must already be available on `PATH`;
-`--r-version` is ignored when this option is set. Note that Quarto, pandoc,
-and TinyTeX provisioning will also be skipped, so install any required
-document toolchain in advance.
+This flag skips the R-hub version API and R installation. `R` and `Rscript`
+must already be on `PATH`, and `revdeprun` ignores `--r-version`. It also skips
+Quarto, pandoc, and TinyTeX installation, so install any document tools you
+need in advance.
 
-Debian is not an officially supported environment, but R installation is
-available on a best-effort basis. If the R Hub API does not yet recognize the
-detected Debian release, revdeprun probes successively older Debian releases
-and uses the first compatible installer returned by the API.
+Debian is not officially supported, though R installation may work. If the
+R-hub API doesn't recognize the detected Debian release, `revdeprun` tries
+older Debian releases in order and uses the first compatible installer.
 
-## Monitor long-running checks
+## Monitor long checks with tmux
 
 Reverse dependency checks can take hours to complete. Run them inside
 [tmux](https://github.com/tmux/tmux/wiki/Getting-Started) on the remote Ubuntu
@@ -204,61 +202,59 @@ revdeprun https://github.com/YOUR-USERNAME/YOUR-REPOSITORY.git
 ```
 
 To detach while checks continue, press **Ctrl+b**, release both keys, then
-press **d**. You can now disconnect from SSH. After reconnecting to the same
+press **d**. You can then disconnect from SSH. After reconnecting to the same
 instance as the same user, reattach to see progress:
 
 ```bash
 tmux attach-session -t revdeprun
 ```
 
-Keep the remote instance running until checks finish. A tmux session does not
+Keep the remote instance running until checks finish. A tmux session doesn't
 survive a reboot or instance shutdown.
 
 ## Transfer results
 
-Cloud instances are often billed by the minute, so once a check finishes you
-want the results off the machine quickly. `revdeprun bundle` packs everything
-`xfun::rev_check()` left behind for review into a single zstd-compressed tar
-archive:
+Cloud instances are often billed by the minute, so you want check results off
+the machine as soon as a run finishes. `revdeprun bundle` packs the review
+files from `xfun::rev_check()` into a single `.tar.zst` archive:
 
-- `00check_diffs.md` and `00check_diffs.html`: the summary of check results
-  that differ between the CRAN and development versions of your package.
+- `00check_diffs.md` and `00check_diffs.html`: summary of reverse dependencies
+  whose check results differ between the CRAN and development versions of your
+  package.
 - `*.Rcheck/` and `*.Rcheck2/`: `R CMD check` output for each reverse
   dependency with problems.
 
-The package sources, `revdep/library/`, and downloaded `tarball/` sources are
-left out. Point the subcommand at the package directory printed at the end of
-the check (for a Git URL, that is the clone in your current directory):
+`revdeprun bundle` excludes package sources, `revdep/library/`, and downloaded
+`tarball/` sources. Pass the `repository:` directory printed in the final
+summary (for a Git URL, the clone in your current directory):
 
 ```bash
 revdeprun bundle YOUR-REPOSITORY
 ```
 
-The bundle is written next to the package directory as
-`<package>-revdep.tar.zst`, and revdeprun prints an `scp` command to paste on
-your local machine, followed by the `tar` command that extracts it:
+`revdeprun` writes the archive next to the package directory as
+`<package>-revdep.tar.zst` and prints `scp` and `tar` commands to paste on your
+local machine:
 
 ```bash
 scp ubuntu@HOST:/home/ubuntu/YOUR-REPOSITORY-revdep.tar.zst .
 tar -xf YOUR-REPOSITORY-revdep.tar.zst
 ```
 
-The summary and transfer commands are printed to stderr, including in
-noninteractive SSH sessions and when stderr is redirected to a log file.
+`revdeprun` prints the summary and transfer commands to stderr, including in
+noninteractive SSH sessions and when stderr is redirected to a log file. It
+fills in the username, absolute path, and instance address when the SSH session
+exposes a public IP; otherwise replace `HOST` with the address you connect to.
+Both GNU `tar` (1.31 or later) and macOS `tar` extract `.tar.zst` archives
+using the `zstd` command. If extraction fails, install `zstd`
+(`brew install zstd` on macOS or `sudo apt-get install zstd` on Ubuntu).
+Extracting the archive creates a single directory named after the bundle file.
 
-revdeprun fills in the user name, the absolute path, and the instance address
-when the SSH session exposes a public one; otherwise replace `HOST` with the
-address you connect to. Both GNU tar (1.31 or later) and macOS `tar` extract
-`.tar.zst` archives through the `zstd` command, so install it if extraction
-fails (`brew install zstd` on macOS, `sudo apt-get install zstd` on Ubuntu).
-The archive extracts into a single directory named after the bundle file.
-
-Use `--output` to choose a different file name or directory outside the
-`*.Rcheck/` and `*.Rcheck2/` directories being bundled. The command refuses
-output locations inside those directories, including through symlinks, and
-refuses to overwrite an existing file. It exits with an error when the package
-directory contains no results, which is the case when the check found no
-problems to review.
+Pass `--output` to choose a different filename or output directory. The output
+path must be outside the `*.Rcheck/` and `*.Rcheck2/` directories (including
+through symlinks), and `revdeprun bundle` doesn't overwrite existing files. If
+the package directory contains no results (for example, when the check found no
+problems to review), the command exits with an error.
 
 ```
 Usage: revdeprun bundle [OPTIONS] [PACKAGE_DIR]
@@ -270,23 +266,24 @@ Arguments:
 
 Options:
   -o, --output <FILE>
-          Output archive path (.tar.zst); an existing directory receives the default file name
+          Output archive path (.tar.zst), or a directory to write the default filename into
 
   -h, --help
           Print help
 ```
 
-## Technical workflow
+## Workflow
 
-The following diagrams illustrate the `revdeprun` workflow.
+`revdeprun` runs in two phases: setting up the environment and target package,
+then installing dependencies and running `xfun::rev_check()`.
 
 ### Phase 1: Environment setup
 
-<img src="https://github.com/nanxstats/revdeprun/raw/main/assets/workflow-phase-1.svg">
+<img src="https://github.com/nanxstats/revdeprun/raw/main/assets/workflow-phase-1.svg" alt="Workflow diagram for Phase 1: environment setup">
 
 ### Phase 2: Dependency installation and reverse dependency checking
 
-<img src="https://github.com/nanxstats/revdeprun/raw/main/assets/workflow-phase-2.svg">
+<img src="https://github.com/nanxstats/revdeprun/raw/main/assets/workflow-phase-2.svg" alt="Workflow diagram for Phase 2: dependency installation and reverse dependency checking">
 
 ## License
 

@@ -2,10 +2,10 @@
 icon: lucide/terminal
 ---
 
-# CLI reference
+# CLI usage
 
-The CLI is intentionally clean and minimal. Most behavior is encoded
-in the workflow with sensible defaults.
+`revdeprun` exposes a small set of flags and uses default settings for P3M
+binary repositories, dependency installation, and parallelism.
 
 ## Synopsis
 
@@ -14,21 +14,24 @@ revdeprun [OPTIONS] <REPOSITORY>
 revdeprun bundle [OPTIONS] [PACKAGE_DIR]
 ```
 
-The first form runs the end-to-end check. The `bundle` subcommand packs the
-results of a finished check for transfer; see [Bundle](#bundle) below.
+The first form runs a reverse dependency check. The `bundle` subcommand packs
+check results for transfer; see the [Bundle](#bundle) section of this page.
 
 ## Options
+
+The following table lists the options accepted by `revdeprun`:
 
 | Name | Description | Default |
 |------|-------------|---------|
 | `--r-version <R_VERSION>` | R version to install | `release` |
 | `--num-workers <N>` | Parallel workers for `xfun::rev_check()` | All CPU cores |
-| `--work-dir <WORK_DIR>` | Use a specific workspace directory | Current directory |
-| `--skip-r-install` | Skip version resolution and installation; reuse system-wide R | Disabled |
+| `--work-dir <WORK_DIR>` | Workspace directory for clones and temporary files | Current directory |
+| `--skip-r-install` | Skip R version resolution, R installation, and document tools; reuse R on `PATH` | Disabled |
 
 ## Inputs
 
-revdeprun accepts three types of package inputs.
+You can pass the target R package as a Git URL, a local directory, or a source
+tarball.
 
 ### Git URL
 
@@ -36,8 +39,8 @@ revdeprun accepts three types of package inputs.
 revdeprun https://github.com/nanxstats/ggsci.git
 ```
 
-The repository is cloned into the workspace clone root
-(by default, your current directory). Clones use `--depth 1` for speed.
+`revdeprun` clones the repository with `--depth 1` into the workspace clone
+root (your current directory by default, or the `--work-dir` directory).
 
 ### Local directory
 
@@ -45,7 +48,7 @@ The repository is cloned into the workspace clone root
 revdeprun ~/packages/ggsci
 ```
 
-The directory is used as-is. revdeprun will create `revdep/` inside it.
+`revdeprun` uses the directory as is and creates `revdep/` inside it.
 
 ### Source tarball
 
@@ -53,9 +56,10 @@ The directory is used as-is. revdeprun will create `revdep/` inside it.
 revdeprun ~/packages/ggsci_4.0.0.tar.gz
 ```
 
-The tarball is extracted into the workspace temp directory and used from there.
+`revdeprun` extracts the tarball into the workspace temporary directory
+(`./revdeprun-work/` by default, or `--work-dir`) and runs the check there.
 
-## Monitor long-running checks
+## Monitor long checks with tmux
 
 Reverse dependency checks can take hours to complete. Run them inside
 [tmux](https://github.com/tmux/tmux/wiki/Getting-Started) on the remote Ubuntu
@@ -77,14 +81,14 @@ revdeprun https://github.com/nanxstats/ggsci.git
 ```
 
 To detach while checks continue, press **Ctrl+b**, release both keys, then
-press **d**. You can now disconnect from SSH. After reconnecting to the same
+press **d**. You can then disconnect from SSH. After reconnecting to the same
 instance as the same user, reattach to see progress:
 
 ```bash
 tmux attach-session -t revdeprun
 ```
 
-Keep the remote instance running until checks finish. A tmux session does not
+Keep the remote instance running until checks finish. A tmux session doesn't
 survive a reboot or instance shutdown.
 
 ## Bundle
@@ -93,30 +97,33 @@ survive a reboot or instance shutdown.
 revdeprun bundle [OPTIONS] [PACKAGE_DIR]
 ```
 
+The following table lists the arguments and options for `revdeprun bundle`:
+
 | Name | Description | Default |
 |------|-------------|---------|
 | `[PACKAGE_DIR]` | Package directory where `xfun::rev_check()` ran | `.` |
-| `-o, --output <FILE>` | Output archive path; an existing directory receives the default file name | `<package>-revdep.tar.zst` next to the package directory |
+| `-o, --output <FILE>` | Output archive path, or a directory to write the default filename into | `<package>-revdep.tar.zst` next to the package directory |
 
-The subcommand collects the files `xfun::rev_check()` left behind for review
+`revdeprun bundle` collects the review files from `xfun::rev_check()`
 (`00check_diffs.md`, `00check_diffs.html`, `*.Rcheck/`, and `*.Rcheck2/`) into
-one zstd-compressed tar archive and prints the `scp` and `tar` commands for
-copying and extracting it. The summary and commands are printed to stderr even
-without a terminal. The output must be outside the check result directories,
-including their symlink aliases. It refuses to overwrite an existing file and
-exits with an error when the directory contains no results. Point it at the
-package directory printed at the end of the check:
+a single `.tar.zst` archive, then prints `scp` and `tar` commands to stderr
+even when stderr is not a terminal. The output path must sit outside the check
+result directories (including their symlink aliases). The command doesn't
+overwrite existing files and exits with an error if the directory contains no
+results. Pass the package directory printed at the end of the check:
 
 ```bash
 revdeprun bundle ggsci
 ```
 
-See [Transfer results](results.md#transfer-results) for the full workflow.
+For the full transfer workflow, see
+[Transfer results](results.md#transfer-results).
 
-## Minimal, intentional repository edits
+## Repository edits
 
-revdeprun tries hard not to modify the (local) source package. Two exceptions:
+`revdeprun` leaves your package sources untouched except for two changes
+required by the check:
 
-- It creates `revdep/` to hold the library for running reverse dependency checks.
-- It appends `^revdep$` to `.Rbuildignore` (if needed) so building the package
-  doesn't accidentally include the whole `revdep/` directory.
+- Creates `revdep/` to hold the library for running reverse dependency checks.
+- Appends `^revdep$` to `.Rbuildignore` if absent so building the package
+  doesn't include the `revdep/` directory.

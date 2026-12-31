@@ -15,17 +15,14 @@ use crate::{progress::Progress, r_version::ResolvedRVersion, util::emit_command_
 
 const QUARTO_DOWNLOAD_INFO_URL: &str = "https://quarto.org/docs/download/_download.json";
 
-/// Ensures the requested R toolchain is installed system-wide.
+/// Installs the requested R version and document tools if they are missing.
 pub fn install_r(shell: &Shell, version: &ResolvedRVersion, progress: &Progress) -> Result<()> {
-    let check_task = progress.task(format!(
-        "Checking existing R {} installation",
-        version.version
-    ));
+    let check_task = progress.task(format!("Checking for R {}", version.version));
     let r_already_installed = is_r_already_installed(shell, version)?;
     if r_already_installed {
-        check_task.finish_with_message(format!("Using existing R {}", version.version));
+        check_task.finish_with_message(format!("Using installed R {}", version.version));
     } else {
-        check_task.finish_with_message(format!("R {} not detected; installing", version.version));
+        check_task.finish_with_message(format!("R {} not found; installing", version.version));
 
         let download_task = progress.task(format!("Downloading R {} installer", version.version));
         let installer = match download_installer(version) {
@@ -50,12 +47,12 @@ pub fn install_r(shell: &Shell, version: &ResolvedRVersion, progress: &Progress)
             .with_context(|| format!("failed to install {}", installer.path().display()))?;
         configure_symlinks(shell, version, progress).context("failed to configure R symlinks")?;
 
-        progress.println(format!("R {} installation completed", version.version));
+        progress.println(format!("Installed R {}", version.version));
     }
 
-    ensure_quarto(shell, progress).context("failed to provision Quarto")?;
-    ensure_pandoc(shell, progress).context("failed to provision pandoc")?;
-    ensure_tinytex(shell, progress).context("failed to provision TinyTeX")?;
+    ensure_quarto(shell, progress).context("failed to install Quarto")?;
+    ensure_pandoc(shell, progress).context("failed to install pandoc")?;
+    ensure_tinytex(shell, progress).context("failed to install TinyTeX")?;
 
     Ok(())
 }
@@ -208,7 +205,7 @@ fn ensure_quarto(shell: &Shell, progress: &Progress) -> Result<()> {
     let client = http_client()?;
     let quarto_version = latest_quarto_version(&client)?;
 
-    let check_task = progress.task(format!("Checking existing Quarto {quarto_version}"));
+    let check_task = progress.task(format!("Checking for Quarto {quarto_version}"));
     let already_installed = match cmd!(shell, "quarto --version")
         .quiet()
         .ignore_status()
@@ -219,10 +216,10 @@ fn ensure_quarto(shell: &Shell, progress: &Progress) -> Result<()> {
     };
 
     if already_installed {
-        check_task.finish_with_message(format!("Using existing Quarto {quarto_version}"));
+        check_task.finish_with_message(format!("Using installed Quarto {quarto_version}"));
         return Ok(());
     }
-    check_task.finish_with_message(format!("Quarto {quarto_version} not detected; installing"));
+    check_task.finish_with_message(format!("Quarto {quarto_version} not found; installing"));
 
     run_command(
         progress,
@@ -239,14 +236,14 @@ fn ensure_quarto(shell: &Shell, progress: &Progress) -> Result<()> {
 
     run_command(
         progress,
-        format!("Downloading Quarto {quarto_version} bundle"),
-        format!("Downloaded Quarto {quarto_version} bundle"),
+        format!("Downloading Quarto {quarto_version}"),
+        format!("Downloaded Quarto {quarto_version}"),
         cmd!(shell, "curl -fsSL -o {tarball_path} -L {download_url}"),
     )?;
 
     run_command(
         progress,
-        format!("Extracting Quarto {quarto_version} bundle"),
+        format!("Extracting Quarto {quarto_version}"),
         format!("Installed Quarto {quarto_version} to /opt/quarto/{quarto_version}"),
         cmd!(
             shell,
@@ -256,7 +253,7 @@ fn ensure_quarto(shell: &Shell, progress: &Progress) -> Result<()> {
 
     run_command(
         progress,
-        "Cleaning temporary Quarto archive",
+        "Removing temporary Quarto archive",
         "Removed temporary Quarto archive",
         cmd!(shell, "rm -f {tarball_path}"),
     )?;
@@ -271,13 +268,13 @@ fn ensure_quarto(shell: &Shell, progress: &Progress) -> Result<()> {
         ),
     )?;
 
-    progress.println(format!("Quarto {quarto_version} installation completed"));
+    progress.println(format!("Installed Quarto {quarto_version}"));
 
     Ok(())
 }
 
 fn ensure_pandoc(shell: &Shell, progress: &Progress) -> Result<()> {
-    let check_task = progress.task("Checking existing pandoc");
+    let check_task = progress.task("Checking for pandoc");
     let already_installed = cmd!(shell, "pandoc --version")
         .quiet()
         .ignore_status()
@@ -285,10 +282,10 @@ fn ensure_pandoc(shell: &Shell, progress: &Progress) -> Result<()> {
         .map(|output| output.status.success())
         .unwrap_or(false);
     if already_installed {
-        check_task.finish_with_message("Using existing pandoc");
+        check_task.finish_with_message("Using installed pandoc");
         return Ok(());
     }
-    check_task.finish_with_message("pandoc not detected; installing");
+    check_task.finish_with_message("pandoc not found; installing");
 
     run_command(
         progress,
@@ -310,23 +307,23 @@ fn ensure_pandoc(shell: &Shell, progress: &Progress) -> Result<()> {
         ),
     )?;
 
-    progress.println("pandoc installation completed");
+    progress.println("Installed pandoc");
 
     Ok(())
 }
 
 fn ensure_tinytex(shell: &Shell, progress: &Progress) -> Result<()> {
-    let check_task = progress.task("Checking existing TinyTeX");
+    let check_task = progress.task("Checking for TinyTeX");
     if tinytex_is_installed(shell) {
-        check_task.finish_with_message("Using existing TinyTeX");
+        check_task.finish_with_message("Using installed TinyTeX");
         return Ok(());
     }
-    check_task.finish_with_message("TinyTeX not detected; installing");
+    check_task.finish_with_message("TinyTeX not found; installing");
 
     run_command(
         progress,
-        "Installing TinyTeX via Quarto",
-        "TinyTeX installed via Quarto",
+        "Installing TinyTeX with Quarto",
+        "TinyTeX installed with Quarto",
         cmd!(
             shell,
             "quarto install tinytex --update-path --no-prompt --log-level warning"
@@ -334,12 +331,12 @@ fn ensure_tinytex(shell: &Shell, progress: &Progress) -> Result<()> {
     )?;
 
     if !tinytex_is_installed(shell) {
-        bail!("TinyTeX installation via Quarto did not succeed");
+        bail!("TinyTeX installation with Quarto failed");
     }
 
     link_tinytex_binaries(shell, progress)?;
 
-    progress.println("TinyTeX installation completed");
+    progress.println("Installed TinyTeX");
 
     Ok(())
 }
@@ -366,7 +363,7 @@ fn link_tinytex_binaries(shell: &Shell, progress: &Progress) -> Result<()> {
     let bin_dirs = discover_tinytex_bin_dirs(shell);
 
     if bin_dirs.is_empty() {
-        progress.println("TinyTeX binaries not located; skipping symlink creation");
+        progress.println("TinyTeX binaries not found; skipping symlinks");
         return Ok(());
     }
 
@@ -458,7 +455,7 @@ fn http_client() -> Result<Client> {
     Client::builder()
         .user_agent(format!("revdeprun/{}", env!("CARGO_PKG_VERSION")))
         .build()
-        .context("failed to construct HTTP client")
+        .context("failed to create HTTP client")
 }
 
 fn latest_quarto_version(client: &Client) -> Result<String> {
@@ -476,7 +473,7 @@ fn latest_quarto_version(client: &Client) -> Result<String> {
 
     let metadata: QuartoDownloadInfo = response
         .json()
-        .context("failed to deserialize Quarto download metadata")?;
+        .context("failed to parse Quarto download metadata")?;
 
     Ok(metadata.version)
 }

@@ -4,24 +4,29 @@ icon: lucide/lightbulb
 
 # Principles
 
-revdeprun is a toolchain wrapper. The "secret sauce" is not any single trick,
-but a set of decisions that make reverse dependency checks fast and predictable
-in a cloud setting.
+revdeprun wraps R installation, dependency setup, and `xfun::rev_check()` into
+one workflow built for Ubuntu cloud instances.
 
-## Design principles
+## Design decisions
 
-- Assume cloud: disposable Ubuntu instances, internet access, no secrets.
-- Sensible defaults: work out of the box without tuning.
-- Prefer binaries: compile as little as possible.
-- Make parallelism the default: checks scale well; installs mostly do.
-- Treat the network as unreliable: retry, deduplicate, and keep going.
-- Keep the interface lean: expose the meaningful knobs, not every knob.
+The implementation follows six constraints:
 
-## The main insight: separate setup from checking
+- Target disposable Ubuntu instances with internet access and no secrets.
+- Provide defaults that work without manual tuning.
+- Install binary packages whenever available to avoid compiling from source.
+- Parallelize across all available CPU cores by default for both installs and
+  checks.
+- Expect network failures by retrying package installs and continuing past
+  unavailable or broken packages.
+- Keep the CLI small by exposing only the flags needed for the package input, R
+  version, worker count, and workspace.
 
-Most "revdep pain" comes from setup: provisioning R, system libraries,
-and thousands of R dependencies. Once that is done, the actual checking
-is the easy part: `xfun::rev_check()` is excellent at using all your CPU cores.
+## Separate setup from checking
 
-That separation shows up everywhere in the implementation and is the reason the
-tool is structured as a two-phase [workflow](workflow.md).
+Most setup time and failure modes in a large reverse dependency check happen
+before `xfun::rev_check()` starts: installing R, system libraries, and
+thousands of R dependencies. Once that environment is ready,
+`xfun::rev_check()` scales across all available CPU cores.
+
+Because of this split, revdeprun runs in two phases; see
+[Workflow](workflow.md).

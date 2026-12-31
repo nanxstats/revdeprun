@@ -27,7 +27,7 @@ pak_patch_parallel_install(pkgdepends_patch_path, p3m_state_path)
 # Ensure tooling prerequisites ----
 ensure_installed("xfun")
 
-# Inform user about dependency resolution work ----
+# Report dependency resolution progress ----
 message("Parsing package metadata and dependency lists...\nThis can take a few minutes for large revdep sets.")
 
 # DESCRIPTION parsing helpers ----
@@ -116,7 +116,7 @@ extra_deps <- setdiff(extra_deps, c(base_pkgs, install_targets))
 install_targets <- sort(unique(c(install_targets, extra_deps)))
 
 if (length(revdeps) == 0) {
-  message("No CRAN reverse dependencies detected; installing package binary only.")
+  message("No CRAN reverse dependencies found; installing the package binary only.")
 }
 
 # Install packages ----
@@ -127,5 +127,5 @@ if (length(install_targets) > 0) {
   ))
   pak_install_retry(install_targets)
 } else {
-  stop("No installation targets determined for pak::pkg_install().")
+  stop("No installation targets found for pak::pkg_install().")
 }

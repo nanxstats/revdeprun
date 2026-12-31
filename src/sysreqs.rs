@@ -124,13 +124,13 @@ fn install_scripts(
 ) -> Result<()> {
     if install_scripts.is_empty() {
         progress.println(format!(
-            "No additional dependencies required for checking reverse dependencies of {package_name}."
+            "No extra system packages needed for reverse dependencies of {package_name}."
         ));
         return Ok(());
     }
 
     progress.println(format!(
-        "Installing packages required for checking reverse dependencies of {package_name}..."
+        "Installing system packages for reverse dependencies of {package_name}..."
     ));
     for script in install_scripts {
         let label = format!("sudo sh -c {}", script);
@@ -147,11 +147,11 @@ fn install_scripts(
             Ok(output) => {
                 task.fail(format!("{label} failed"));
                 util::emit_command_output(progress, &label, &output.stdout, &output.stderr);
-                bail!("revdep dependency package installation failed: {}", label);
+                bail!("system package installation failed: {}", label);
             }
             Err(err) => {
                 task.fail(format!("{label} failed to start"));
-                return Err(err).context("failed to execute revdep dependency installation");
+                return Err(err).context("failed to run system package installation");
             }
         }
     }
@@ -170,7 +170,7 @@ fn run_post_install(
     }
 
     progress.println(format!(
-        "Running post-install hooks for reverse dependencies of {package_name}..."
+        "Running postinstall hooks for reverse dependencies of {package_name}..."
     ));
     for command in post_install {
         let label = format!("sudo sh -c {}", command);
@@ -187,11 +187,11 @@ fn run_post_install(
             Ok(output) => {
                 task.fail(format!("{label} failed"));
                 util::emit_command_output(progress, &label, &output.stdout, &output.stderr);
-                bail!("post-install command failed: {}", label);
+                bail!("postinstall command failed: {}", label);
             }
             Err(err) => {
                 task.fail(format!("{label} failed to start"));
-                return Err(err).context("failed to execute post-install command");
+                return Err(err).context("failed to run postinstall command");
             }
         }
     }

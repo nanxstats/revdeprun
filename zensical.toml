@@ -1,6 +1,6 @@
 [project]
 site_name = "Reverse dependency checks for everyone"
-site_description = "Fast and reliable reverse dependency checks for R packages on the cloud."
+site_description = "Provision R on Ubuntu and run reverse dependency checks for R packages."
 site_author = "Nan Xiao"
 site_url = "https://nanx.me/revdeprun/"
 repo_url = "https://github.com/nanxstats/revdeprun"

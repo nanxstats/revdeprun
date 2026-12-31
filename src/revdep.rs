@@ -18,10 +18,10 @@ use crate::{
 const PKGDEPENDS_PATCH_FILENAME: &str = "patch-pkgdepends.R";
 const REVDEP_RBUILDIGNORE_LINE: &str = "^revdep$";
 
-/// Ensures a checkout of the target repository exists within the configured
-/// workspace clone root.
+/// Prepares the target package directory from a local path, tarball, or Git URL.
 ///
-/// Local paths are used as-is, while remote Git URLs are cloned.
+/// Uses local directories as is, extracts `.tar.gz` tarballs into the workspace
+/// temporary directory, and clones remote Git URLs into the clone root.
 pub fn prepare_repository(
     shell: &Shell,
     workspace: &Workspace,
@@ -58,7 +58,7 @@ pub fn prepare_repository(
         let destination = workspace.clone_root().join(repo_name);
         if destination.exists() {
             anyhow::bail!(
-                "refusing to clone into {} because the directory already exists",
+                "cannot clone into {} because the directory already exists",
                 destination.display()
             );
         }
@@ -207,7 +207,7 @@ fn prepare_tarball(
             destination.display()
         ));
         bail!(
-            "refusing to overwrite existing directory {}; remove it or choose a different workspace",
+            "destination directory {} already exists; remove it or choose a different workspace",
             destination.display()
         );
     }
@@ -349,9 +349,9 @@ pub fn run_revcheck(
 
     let pkgdepends_patch_path = write_pkgdepends_patch(workspace)?;
     let p3m_state = NamedTempFile::new_in(workspace.temp_dir())
-        .context("failed to create P3M rate-limit state file")?;
+        .context("failed to create P3M rate limit state file")?;
     let p3m_state_path = workspace::canonicalized(p3m_state.path())
-        .context("failed to resolve P3M rate-limit state file")?;
+        .context("failed to resolve P3M rate limit state file")?;
     let install_contents = build_revdep_install_script(
         repo_path,
         num_workers,
@@ -388,7 +388,7 @@ pub fn run_revcheck(
 
     let _dir_guard = shell.push_dir(repo_path);
 
-    let install_task = progress.task("Installing revdep dependencies");
+    let install_task = progress.task("Installing reverse dependency packages");
     let install_result = progress.suspend(|| {
         let install_max_connections = max_connections.to_string();
         cmd!(
@@ -401,15 +401,15 @@ pub fn run_revcheck(
 
     match install_result {
         Ok(_) => {
-            install_task.finish_with_message("Reverse dependencies installed".to_string());
+            install_task.finish_with_message("Installed reverse dependency packages".to_string());
         }
         Err(err) => {
-            install_task.fail("Failed to install revdep dependencies".to_string());
-            return Err(err).context("failed to install revdep dependencies");
+            install_task.fail("Failed to install reverse dependency packages".to_string());
+            return Err(err).context("failed to install reverse dependency packages");
         }
     }
 
-    progress.println("Launching xfun::rev_check()...");
+    progress.println("Running xfun::rev_check()...");
     progress.suspend(|| {
         let run_max_connections = max_connections.to_string();
         cmd!(
@@ -424,7 +424,7 @@ pub fn run_revcheck(
     Ok(())
 }
 
-/// Returns the default library directory created for xfun::rev_check().
+/// Returns the `revdep` directory inside `repo_path`.
 pub fn revlib_dir(repo_path: &Path) -> PathBuf {
     repo_path.join("revdep")
 }
@@ -476,9 +476,8 @@ fn build_revdep_run_script(
 
 /// Builds the configuration block consumed by `assets/r/revdep-prelude.R`.
 ///
-/// The install and run scripts must receive the same `p3m_state_path` so that
-/// pak binary downloads and xfun source downloads draw from one shared P3M
-/// request budget.
+/// The install and run scripts must receive the same `p3m_state_path` so pak
+/// binary downloads and xfun source downloads share one P3M request budget.
 fn script_config(
     repo_path: &Path,
     num_workers: usize,

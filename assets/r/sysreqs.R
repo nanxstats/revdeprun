@@ -18,7 +18,7 @@ Sys.setenv(NOT_CRAN = "true")
 
 user_lib <- Sys.getenv("R_LIBS_USER")
 if (!nzchar(user_lib)) {
-  stop('R_LIBS_USER is empty; cannot install packages into user library')
+  stop("R_LIBS_USER is empty; cannot install packages into the user library")
 }
 dir.create(user_lib, recursive = TRUE, showWarnings = FALSE)
 .libPaths(c(user_lib, .libPaths()))
@@ -61,7 +61,7 @@ sysreqs <- if (length(revdeps) == 0) {
 }
 
 if (!is.list(sysreqs) || is.null(sysreqs$install_scripts) || is.null(sysreqs$post_install)) {
-  stop("unexpected sysreqs payload")
+  stop("Unexpected sysreqs payload from pak::pkg_sysreqs()")
 }
 sysreqs$post_install <- unique(sysreqs$post_install)
 

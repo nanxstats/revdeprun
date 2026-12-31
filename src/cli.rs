@@ -2,13 +2,13 @@ use std::{num::NonZeroUsize, path::PathBuf};
 
 use clap::{Parser, Subcommand};
 
-/// Command-line arguments for the `revdeprun` CLI.
+/// Command-line arguments for `revdeprun`.
 ///
-/// Running `revdeprun <REPOSITORY>` performs the end-to-end reverse dependency
-/// check. Subcommands such as `revdeprun bundle` are mutually exclusive with
-/// the check arguments.
+/// Running `revdeprun <REPOSITORY>` runs a reverse dependency check.
+/// Subcommands such as `revdeprun bundle` can't be combined with check
+/// arguments.
 #[derive(Debug, Parser)]
-#[command(author, version, about = "Provision R and run reverse dependency check end-to-end", long_about = None)]
+#[command(author, version, about = "Provision R and run reverse dependency checks on Ubuntu", long_about = None)]
 #[command(args_conflicts_with_subcommands = true, subcommand_negates_reqs = true)]
 pub struct Args {
     #[command(subcommand)]
@@ -18,24 +18,24 @@ pub struct Args {
     #[arg(required = true, value_name = "REPOSITORY")]
     pub repository: Option<String>,
 
-    /// R version to install (e.g., release, 4.3.3, oldrel-1).
+    /// R version to install (for example, release, 4.3.3, or oldrel-1).
     #[arg(long = "r-version", default_value = "release")]
     pub r_version: String,
 
-    /// Number of parallel workers for xfun::rev_check().
+    /// Number of parallel workers for xfun::rev_check() (defaults to all CPU cores).
     #[arg(long, value_name = "N")]
     pub num_workers: Option<NonZeroUsize>,
 
-    /// Optional workspace directory where temporary files are created.
+    /// Workspace directory for cloned repositories and temporary files.
     #[arg(long)]
     pub work_dir: Option<PathBuf>,
 
-    /// Skip R version resolution and installation; reuse the system-wide installation.
+    /// Skip R version resolution and installation, and reuse R on PATH.
     #[arg(long)]
     pub skip_r_install: bool,
 }
 
-/// Subcommands that run instead of the end-to-end check.
+/// Subcommands that run instead of a reverse dependency check.
 #[derive(Debug, Subcommand)]
 pub enum Command {
     /// Bundle check results into a .tar.zst archive for transfer.
@@ -49,7 +49,7 @@ pub struct BundleArgs {
     #[arg(default_value = ".", value_name = "PACKAGE_DIR")]
     pub package_dir: PathBuf,
 
-    /// Output archive path (.tar.zst); an existing directory receives the default file name.
+    /// Output archive path (.tar.zst), or a directory to write the default filename into.
     #[arg(short, long, value_name = "FILE")]
     pub output: Option<PathBuf>,
 }

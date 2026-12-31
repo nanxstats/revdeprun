@@ -1,13 +1,13 @@
 # Monkey patches for the {pkgdepends} install scheduler and P3M downloads
 #
-# Motivation:
-# - pkgdepends::install_package_plan() starts only one new task per event-loop
-#   iteration, which can under-fill the worker pool when many installs finish
-#   between polls (common with small binary packages).
-# - stop_task_install() updates deps_left for *all* packages on every install,
-#   which can be costly for very large plans even when only source builds need it.
+# Why these patches exist:
+# - pkgdepends::install_package_plan() starts only one new task per event loop
+#   iteration. When many small binary installs finish between polls, the worker
+#   pool can underfill.
+# - stop_task_install() updates deps_left for all packages after every install.
+#   For large plans, that work is costly when only source builds need it.
 # - Posit Public Package Manager (P3M) limits clients to roughly 2,000 requests
-#   per five minutes. Both pak and xfun can exceed this during large revchecks.
+#   per 5 minutes. Both pak and xfun can exceed this during large checks.
 
 P3M_REQUEST_LIMIT <- 1800L
 P3M_WINDOW_SECONDS <- 5 * 60 + 5
@@ -162,7 +162,7 @@ pkgdepends_patch_parallel_install <- function(p3m_state_file) {
           events <- poll_workers(state)
           state <- handle_events(state, events)
 
-          # Key change: refill the worker pool, not just one task.
+          # Refill all idle worker slots after each poll.
           while (length(state$workers) < state$config$num_workers) {
             task <- select_next_task(state)
             if (identical(task$name, "idle")) break
