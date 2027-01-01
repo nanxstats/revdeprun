@@ -303,7 +303,31 @@ pkgdepends_patch_parallel_install <- function(p3m_state_file) {
 
     # A source package was served instead of a binary (from PPM typically).
     if (inherits(worker$result, "install_needs_build")) {
-      return(handle_install_needs_build(state, worker))
+      prms <- state$plan$params[[pkgidx]]
+      if (!is_true_param(prms, "ignore-build-errors")) {
+        return(handle_install_needs_build(state, worker))
+      }
+      return(tryCatch(
+        handle_install_needs_build(state, worker),
+        error = function(err) {
+          msg <- conditionMessage(err)
+          alert(
+            "warning",
+            "Failed to prepare source build for {.pkg {pkg}} {.version {version}}: {msg}"
+          )
+          state$plan$build_done[[pkgidx]] <- TRUE
+          state$plan$install_done[[pkgidx]] <- TRUE
+          state$plan$worker_id[[pkgidx]] <- NA_character_
+          state$plan$build_error[[pkgidx]] <- list(
+            package = pkg,
+            version = version,
+            stdout = worker$stdout,
+            time = Sys.time() - state$plan$install_time[[pkgidx]]
+          )
+          update_progress_bar(state, 1L)
+          deps_left_remove_if_needed(state, pkg)
+        }
+      ))
     }
 
     success <- worker$process$get_exit_status() == 0

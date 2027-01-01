@@ -28,7 +28,8 @@ options(Ncpus = install_workers)
 # Configure pak and pkgcache async HTTP concurrency for binary downloads ----
 options(
   async_http_total_con = max_connections,
-  async_http_host_con = 50
+  async_http_host_con = 50,
+  pkg.include_linkingto = TRUE
 )
 
 # Configure pkgdepends patch ----
@@ -55,6 +56,10 @@ pak_install_retry <- function(pkgs, attempts = 5) {
     FUN.VALUE = character(1),
     USE.NAMES = FALSE
   )
+  install_pkgs <- unique(c(
+    install_pkgs,
+    "*=?ignore-build-errors&ignore-unavailable"
+  ))
 
   for (attempt in seq_len(attempts)) {
     tryCatch(
