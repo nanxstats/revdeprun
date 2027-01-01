@@ -9,7 +9,7 @@ const API_ENDPOINT: &str = "https://api.r-hub.io/rversions/resolve";
 /// Metadata for a resolved R installer download.
 #[derive(Debug, Clone, Deserialize)]
 pub struct ResolvedRVersion {
-    /// Version string (for example, `4.3.3`).
+    /// Version string (for example, `4.6.2`).
     pub version: String,
     /// Download URL for the installer package.
     pub url: String,
@@ -200,9 +200,9 @@ mod tests {
         assert_eq!(normalize_spec("latest"), "release");
         assert_eq!(normalize_spec("4.x"), "release");
         assert_eq!(normalize_spec("3.x"), "3.6.3");
-        assert_eq!(normalize_spec("4.2.x"), "4.2");
+        assert_eq!(normalize_spec("4.5.x"), "4.5");
         assert_eq!(normalize_spec("oldrel-1"), "oldrel/1");
-        assert_eq!(normalize_spec(" 4.3.2 "), "4.3.2");
+        assert_eq!(normalize_spec(" 4.6.2 "), "4.6.2");
     }
 
     #[test]
@@ -241,7 +241,7 @@ UBUNTU_CODENAME=resolute
                 }))
             } else {
                 Ok(ApiResponse::Resolved(ResolvedRVersion {
-                    version: "4.6.1".to_string(),
+                    version: "4.6.2".to_string(),
                     url: "https://example.com/r.deb".to_string(),
                     kind: Some("release".to_string()),
                 }))
@@ -249,7 +249,7 @@ UBUNTU_CODENAME=resolute
         })
         .unwrap();
 
-        assert_eq!(resolved.version, "4.6.1");
+        assert_eq!(resolved.version, "4.6.2");
         assert_eq!(
             requests,
             [
@@ -288,9 +288,9 @@ UBUNTU_CODENAME=resolute
     #[test]
     fn parses_supported_and_unsupported_api_responses() {
         let supported = r#"{
-            "version": "4.6.1",
+            "version": "4.6.2",
             "type": "release",
-            "url": "https://cdn.posit.co/r/debian-13/pkgs/r-4.6.1_1_amd64.deb"
+            "url": "https://cdn.posit.co/r/debian-13/pkgs/r-4.6.2_1_amd64.deb"
         }"#;
         let unsupported = r#"{
             "version": "release",

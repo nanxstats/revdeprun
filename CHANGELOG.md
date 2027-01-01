@@ -4,12 +4,15 @@
 
 ### Documentation
 
+- Update explicit R version examples in CLI help, documentation, and unit tests
+  from 4.3.3 to 4.6.2.
 - Rewrite documentation, CLI help text, terminal messages, and code comments to
   remove model writing tics, follow the Google Developer Documentation Style
   Guide, and reduce unnecessary hyphenation (#193).
 
 ### Maintenance
 
+- Update `actions/setup-python` from v6 to v7 in the documentation workflow.
 - Adopt a 7-day Cargo dependency cooldown (`registry.global-min-publish-age` in
   `.cargo/config.toml`, Cargo 1.100+) and refresh locked dependencies in
   `Cargo.lock` (#194).
