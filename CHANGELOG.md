@@ -12,6 +12,10 @@
 
 ### Maintenance
 
+- Raise MSRV from Rust 1.85 to 1.88, adopt Edition 2024 `let` chains, refresh
+  direct dependency requirements (replacing yanked `serde` 1.0.229 with 1.0.230
+  and raising `zstd` to 0.14.6 with `default-features = false`), and refresh
+  `Cargo.lock` (#200).
 - Update `actions/setup-python` from v6 to v7 in the documentation workflow (#199).
 - Remove the deprecated `package.authors` field from `Cargo.toml` and the unused
   `author` attribute from the `clap` CLI definition (#198).
