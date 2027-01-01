@@ -18,7 +18,7 @@ pub struct Args {
     #[arg(required = true, value_name = "REPOSITORY")]
     pub repository: Option<String>,
 
-    /// R version to install (for example, release, 4.3.3, or oldrel-1).
+    /// R version to install (for example, release, 4.6.2, or oldrel-1).
     #[arg(long = "r-version", default_value = "release")]
     pub r_version: String,
 
@@ -63,7 +63,7 @@ mod tests {
         let args = Args::try_parse_from([
             "revdeprun",
             "--r-version",
-            "4.3.3",
+            "4.6.2",
             "--num-workers",
             "4",
             "https://github.com/user/pkg.git",
@@ -75,7 +75,7 @@ mod tests {
             args.repository.as_deref(),
             Some("https://github.com/user/pkg.git")
         );
-        assert_eq!(args.r_version, "4.3.3");
+        assert_eq!(args.r_version, "4.6.2");
         assert_eq!(args.num_workers.map(NonZeroUsize::get), Some(4));
     }
 

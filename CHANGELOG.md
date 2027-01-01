@@ -4,12 +4,15 @@
 
 ### Documentation
 
+- Update explicit R version examples in CLI help, documentation, and unit tests
+  from 4.3.3 to 4.6.2 (#199).
 - Rewrite documentation, CLI help text, terminal messages, and code comments to
   remove model writing tics, follow the Google Developer Documentation Style
   Guide, and reduce unnecessary hyphenation (#193).
 
 ### Maintenance
 
+- Update `actions/setup-python` from v6 to v7 in the documentation workflow (#199).
 - Remove the deprecated `package.authors` field from `Cargo.toml` and the unused
   `author` attribute from the `clap` CLI definition (#198).
 - Adopt a 7-day Cargo dependency cooldown (`registry.global-min-publish-age` in
