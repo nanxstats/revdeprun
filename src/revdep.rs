@@ -618,6 +618,7 @@ mod tests {
         assert!(script.contains("pak_install_retry(pkg)"));
         assert!(script.contains("pak_install_retry(install_targets)"));
         assert!(script.contains("?ignore-build-errors&ignore-unavailable"));
+        assert!(script.contains("\"*=?ignore-build-errors&ignore-unavailable\""));
         assert!(script.contains("ensure_pak(source_repo)"));
         assert!(script.contains("pkgdepends_patch_path <- '/tmp/patch-pkgdepends.R'"));
         assert!(script.contains("p3m_state_path <- '/tmp/p3m-rate-limit.rds'"));
@@ -630,6 +631,7 @@ mod tests {
         ));
         assert!(script.contains("async_http_total_con = max_connections"));
         assert!(script.contains("async_http_host_con = 50"));
+        assert!(script.contains("pkg.include_linkingto = TRUE"));
         assert!(script.contains("options(Ncpus = install_workers)"));
         assert!(script.contains("parse_description_dependencies <- function"));
         assert!(
@@ -718,8 +720,10 @@ mod tests {
         );
         assert!(script.contains("xfun_patch_p3m_downloads(p3m_state_path)"));
         assert!(script.contains("?ignore-build-errors&ignore-unavailable"));
+        assert!(script.contains("\"*=?ignore-build-errors&ignore-unavailable\""));
         assert!(script.contains("async_http_total_con = max_connections"));
         assert!(script.contains("async_http_host_con = 50"));
+        assert!(script.contains("pkg.include_linkingto = TRUE"));
         assert!(script.contains("options("));
         assert!(script.contains("browser = \"false\""));
         assert!(script.contains("install.packages.compile.from.source = \"always\""));
@@ -870,20 +874,25 @@ mod tests {
             position(
                 install_body,
                 "if (inherits(worker$result, \"install_needs_build\"))"
-            ) < position(
-                install_body,
-                "return(handle_install_needs_build(state, worker))"
-            )
+            ) < position(install_body, "is_true_param(prms, \"ignore-build-errors\")")
         );
         assert!(
-            position(
-                install_body,
-                "return(handle_install_needs_build(state, worker))"
-            ) < position(install_body, "worker$process$get_exit_status() == 0")
+            position(install_body, "is_true_param(prms, \"ignore-build-errors\")")
+                < position(install_body, "return(tryCatch(")
+        );
+        let exit_status = position(install_body, "worker$process$get_exit_status() == 0");
+        assert!(position(install_body, "return(tryCatch(") < exit_status);
+        assert_eq!(
+            install_body
+                .matches("deps_left_remove_if_needed(state, pkg)")
+                .count(),
+            2
         );
         assert!(
-            position(install_body, "worker$process$get_exit_status() == 0")
-                < position(install_body, "deps_left_remove_if_needed(state, pkg)")
+            exit_status
+                < install_body
+                    .rfind("deps_left_remove_if_needed(state, pkg)")
+                    .expect("final deps_left_remove_if_needed")
         );
     }
 

@@ -4,6 +4,11 @@
 
 ### Bug fixes
 
+- Apply pak's `ignore-build-errors` and `ignore-unavailable` qualifiers to
+  transitive dependencies (including Bioconductor packages) via
+  `*=?ignore-build-errors&ignore-unavailable`, enable `pkg.include_linkingto = TRUE`
+  for P3M binary-to-source fallbacks, and honor `ignore-build-errors` if
+  `handle_install_needs_build()` fails in `assets/r/patch-pkgdepends.R` (#203).
 - Sync `assets/r/patch-pkgdepends.R` with the embedded `pkgdepends` from CRAN
   `pak` 0.11.2 while keeping the parallel scheduler, `deps_left` update, and
   P3M rate limit patches in effect. `patched_stop_task_install()` now delegates

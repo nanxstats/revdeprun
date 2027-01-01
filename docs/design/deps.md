@@ -46,8 +46,11 @@ revdeprun installs the following targets:
 To keep large installations from failing on transient errors or broken
 packages, `revdep-install.R` applies the following measures:
 
-- Appends pak's `?ignore-build-errors&ignore-unavailable` parameters to install
-  targets so one failing package doesn't stop the entire run.
+- Passes pak's `?ignore-build-errors&ignore-unavailable` parameters for both
+  direct targets and transitive dependencies (`*=?ignore-build-errors&ignore-unavailable`)
+  and sets `pkg.include_linkingto = TRUE`, so packages served as source by P3M
+  can build against their `LinkingTo` headers and one failing package doesn't
+  stop the entire run.
 - Retries `pak::pkg_install()` failures (up to 5 attempts) to recover from
   transient network errors.
 - Installs into `revdep/library/` by setting `R_LIBS_USER` and `.libPaths()`.
