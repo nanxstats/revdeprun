@@ -94,13 +94,17 @@ pkgdepends_patch_parallel_install <- function(p3m_state_file) {
 
   patched_install_package_plan <- function(
     plan,
-    lib = .libPaths()[[1]],
+    lib = NULL,
     num_workers = 1,
     cache = NULL
   ) {
     start <- Sys.time()
     cli::ansi_hide_cursor()
     on.exit(cli::ansi_show_cursor())
+
+    config <- current_config()
+    lib <- lib %||% config$get("library") %||% .libPaths()
+    lib <- lib[1]
 
     cli::cli_div(
       theme = list(
@@ -293,10 +297,16 @@ pkgdepends_patch_parallel_install <- function(p3m_state_file) {
   environment(patched_pkgplan_async_download_internal) <- patch_env
 
   patched_stop_task_install <- function(state, worker) {
-    success <- worker$process$get_exit_status() == 0
     pkgidx <- worker$task$args$pkgidx
     pkg <- state$plan$package[pkgidx]
     version <- state$plan$version[pkgidx]
+
+    # A source package was served instead of a binary (from PPM typically).
+    if (inherits(worker$result, "install_needs_build")) {
+      return(handle_install_needs_build(state, worker))
+    }
+
+    success <- worker$process$get_exit_status() == 0
     time <- Sys.time() - state$plan$install_time[[pkgidx]]
     ptime <- format_time$pretty_sec(as.numeric(time, units = "secs"))
     note <- installed_note(state$plan[pkgidx, ])

@@ -2,6 +2,16 @@
 
 ## revdeprun (development version)
 
+### Bug fixes
+
+- Sync `assets/r/patch-pkgdepends.R` with the embedded `pkgdepends` from CRAN
+  `pak` 0.11.2 while keeping the parallel scheduler, `deps_left` update, and
+  P3M rate limit patches in effect. `patched_stop_task_install()` now delegates
+  `install_needs_build` results to `handle_install_needs_build()` when P3M
+  serves a source package instead of a binary, and
+  `patched_install_package_plan()` adopts default config-based and
+  multi-library `lib` resolution.
+
 ### Documentation
 
 - Update explicit R version examples in CLI help, documentation, and unit tests
