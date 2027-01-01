@@ -13,7 +13,7 @@
 - Raise MSRV from Rust 1.85 to 1.88, adopt Edition 2024 `let` chains, refresh
   direct dependency requirements (replacing yanked `serde` 1.0.229 with 1.0.230
   and raising `zstd` to 0.14.6 with `default-features = false`), and refresh
-  `Cargo.lock`.
+  `Cargo.lock` (#200).
 - Adopt a 7-day Cargo dependency cooldown (`registry.global-min-publish-age` in
   `.cargo/config.toml`, Cargo 1.100+) and refresh locked dependencies in
   `Cargo.lock` (#194).
