@@ -67,14 +67,14 @@ where
         match request(&url)? {
             ApiResponse::Resolved(version) => return Ok(version),
             ApiResponse::Error(error) => {
-                if is_unsupported_linux_distro(&error.error) {
-                    if let Some(fallback) = previous_debian_platform(&platform) {
-                        eprintln!(
-                            "Warning: R-hub does not support {platform}; retrying with {fallback}."
-                        );
-                        platform = fallback;
-                        continue;
-                    }
+                if is_unsupported_linux_distro(&error.error)
+                    && let Some(fallback) = previous_debian_platform(&platform)
+                {
+                    eprintln!(
+                        "Warning: R-hub does not support {platform}; retrying with {fallback}."
+                    );
+                    platform = fallback;
+                    continue;
                 }
 
                 bail!(
@@ -151,10 +151,10 @@ fn detect_arch() -> Option<&'static str> {
 }
 
 fn linux_platform() -> Result<String> {
-    if let Ok(override_value) = env::var("REVDEPRUN_LINUX_PLATFORM") {
-        if !override_value.trim().is_empty() {
-            return Ok(override_value);
-        }
+    if let Ok(override_value) = env::var("REVDEPRUN_LINUX_PLATFORM")
+        && !override_value.trim().is_empty()
+    {
+        return Ok(override_value);
     }
 
     let os_release =
