@@ -10,7 +10,7 @@
   `install_needs_build` results to `handle_install_needs_build()` when P3M
   serves a source package instead of a binary, and
   `patched_install_package_plan()` adopts default config-based and
-  multi-library `lib` resolution.
+  multi-library `lib` resolution (#201).
 
 ### Documentation
 
