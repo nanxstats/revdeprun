@@ -8,7 +8,7 @@ use clap::{Parser, Subcommand};
 /// Subcommands such as `revdeprun bundle` can't be combined with check
 /// arguments.
 #[derive(Debug, Parser)]
-#[command(author, version, about = "Provision R and run reverse dependency checks on Ubuntu", long_about = None)]
+#[command(version, about = "Provision R and run reverse dependency checks on Ubuntu", long_about = None)]
 #[command(args_conflicts_with_subcommands = true, subcommand_negates_reqs = true)]
 pub struct Args {
     #[command(subcommand)]
