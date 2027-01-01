@@ -834,6 +834,60 @@ mod tests {
     }
 
     #[test]
+    fn pkgdepends_patch_keeps_upstream_install_fixes_and_scheduler_patch() {
+        let patch = r_scripts::PKGDEPENDS_PATCH;
+
+        // install_package_plan() resolves default and multi-library lib arguments
+        // before asserting is_string(lib), and still refills all idle worker slots.
+        let plan_start = position(patch, "patched_install_package_plan <- function(");
+        let plan_body = &patch[plan_start..];
+        assert!(plan_body.contains("lib = NULL,"));
+        assert!(
+            position(plan_body, "config <- current_config()")
+                < position(
+                    plan_body,
+                    "lib <- lib %||% config$get(\"library\") %||% .libPaths()"
+                )
+        );
+        assert!(
+            position(
+                plan_body,
+                "lib <- lib %||% config$get(\"library\") %||% .libPaths()"
+            ) < position(plan_body, "lib <- lib[1]")
+        );
+        assert!(position(plan_body, "lib <- lib[1]") < position(plan_body, "assert_that("));
+        assert!(plan_body.contains("while (length(state$workers) < state$config$num_workers)"));
+
+        // stop_task_install() delegates P3M binary-to-source fallback before
+        // treating the install as finished, while keeping the deps_left optimization.
+        let install_start = position(
+            patch,
+            "patched_stop_task_install <- function(state, worker)",
+        );
+        let install_end = position(patch, "patched_stop_task_build <- function(state, worker)");
+        let install_body = &patch[install_start..install_end];
+        assert!(
+            position(
+                install_body,
+                "if (inherits(worker$result, \"install_needs_build\"))"
+            ) < position(
+                install_body,
+                "return(handle_install_needs_build(state, worker))"
+            )
+        );
+        assert!(
+            position(
+                install_body,
+                "return(handle_install_needs_build(state, worker))"
+            ) < position(install_body, "worker$process$get_exit_status() == 0")
+        );
+        assert!(
+            position(install_body, "worker$process$get_exit_status() == 0")
+                < position(install_body, "deps_left_remove_if_needed(state, pkg)")
+        );
+    }
+
+    #[test]
     fn parses_codename_from_os_release() {
         let contents = r#"
 NAME="Ubuntu"
