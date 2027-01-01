@@ -10,7 +10,6 @@ repository = "https://github.com/nanxstats/revdeprun"
 documentation = "https://nanx.me/revdeprun/"
 keywords = ["R-packages", "integration-testing", "reverse-dependency"]
 categories = ["command-line-utilities", "development-tools"]
-authors = ["Nan Xiao <me@nanx.me>"]
 exclude = [
     ".cargo/",
     "AGENTS.md",

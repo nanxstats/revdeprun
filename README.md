@@ -111,7 +111,7 @@ Arguments:
 
 Options:
       --r-version <R_VERSION>
-          R version to install (for example, release, 4.3.3, or oldrel-1)
+          R version to install (for example, release, 4.6.2, or oldrel-1)
           [default: release]
 
       --num-workers <N>

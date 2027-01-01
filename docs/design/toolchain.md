@@ -16,7 +16,7 @@ specifiers from `r-lib/actions/setup-r`:
 - `release` (default)
 - `devel`
 - `oldrel-1`
-- Explicit versions such as `4.3.3`
+- Explicit versions such as `4.6.2`
 
 Debian is not officially supported. When the API doesn't recognize a newer
 Debian release, revdeprun tries older Debian releases in order until the API
