@@ -352,11 +352,7 @@ fn tinytex_is_installed(shell: &Shell) -> bool {
     }
 
     let bin_dirs = discover_tinytex_bin_dirs(shell);
-    if bin_dirs.iter().any(|dir| dir.join("tlmgr").exists()) {
-        return true;
-    }
-
-    false
+    bin_dirs.iter().any(|dir| dir.join("tlmgr").exists())
 }
 
 fn link_tinytex_binaries(shell: &Shell, progress: &Progress) -> Result<()> {
